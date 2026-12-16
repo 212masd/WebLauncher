@@ -1,0 +1,11 @@
+{
+  "host": "0.0.0.0",
+  "port": 8765,
+  "scan_root": "D:\\EXE",
+  "lan_only": true,
+  "username": "admin",
+  "password_salt": "",
+  "password_hash": "",
+  "session_ttl_hours": 12,
+  "apps": []
+}
