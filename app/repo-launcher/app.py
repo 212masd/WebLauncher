@@ -173,11 +173,28 @@ def api_drives():
     return jsonify({"drives": drives})
 
 
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "AppData"}
+MAX_LIST = 500
+MAX_SEARCH = 200
+
+
+def _entry(full, name):
+    """构造一个目录条目（区分文件/文件夹，文件附带大小）。"""
+    if os.path.isdir(full):
+        return {"name": name, "path": full, "type": "dir", "size": 0}
+    try:
+        size = os.path.getsize(full)
+    except OSError:
+        size = 0
+    return {"name": name, "path": full, "type": "file", "size": size}
+
+
 @app.route("/api/browse")
 @requires_auth
 def api_browse():
-    """浏览目录下的子文件夹。"""
+    """浏览目录：不带 q 列出当前层，带 q 则在当前目录及子目录中按名称搜索。"""
     path = request.args.get("path", "").strip()
+    query = request.args.get("q", "").strip().lower()
     if not path:
         return jsonify({"path": "", "parent": None, "entries": []})
 
@@ -191,16 +208,34 @@ def api_browse():
 
     entries = []
     try:
-        for name in sorted(os.listdir(path)):
-            full = os.path.join(path, name)
-            if os.path.isdir(full):
-                entries.append({"name": name, "path": full})
+        if not query:
+            for name in sorted(os.listdir(path)):
+                entries.append(_entry(os.path.join(path, name), name))
+                if len(entries) >= MAX_LIST:
+                    break
+        else:
+            for root, dirs, files in os.walk(path):
+                # 限制深度并跳过常见的巨大/无关目录，避免搜索卡死
+                depth = root[len(path):].count(os.sep)
+                dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+                if depth >= 5:
+                    dirs[:] = []
+                for name in sorted(dirs + files):
+                    if query in name.lower():
+                        entries.append(_entry(os.path.join(root, name), name))
+                        if len(entries) >= MAX_SEARCH:
+                            break
+                if len(entries) >= MAX_SEARCH:
+                    break
     except PermissionError:
-        return jsonify({"error": "没有权限访问该目录"}), 403
+        if not entries:
+            return jsonify({"error": "没有权限访问该目录"}), 403
     except Exception as exc:  # noqa: BLE001
-        return jsonify({"error": str(exc)}), 500
+        if not entries:
+            return jsonify({"error": str(exc)}), 500
 
-    return jsonify({"path": path, "parent": parent, "entries": entries})
+    return jsonify({"path": path, "parent": parent, "entries": entries,
+                    "query": query, "count": len(entries)})
 
 
 @app.route("/api/verify-token", methods=["POST"])

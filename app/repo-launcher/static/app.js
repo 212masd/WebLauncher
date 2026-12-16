@@ -14,6 +14,7 @@ const els = {
   errorBox: $('errorBox'),
   modal: $('browserModal'), closeBrowserBtn: $('closeBrowserBtn'),
   drivesRow: $('drivesRow'), dirList: $('dirList'), pathInput: $('pathInput'),
+  searchInput: $('searchInput'),
   upBtn: $('upBtn'), goBtn: $('goBtn'), currentDir: $('currentDir'),
   selectDirBtn: $('selectDirBtn'),
 };
@@ -151,19 +152,35 @@ els.browseBtn.addEventListener('click', openBrowser);
 els.closeBrowserBtn.addEventListener('click', () => { els.modal.hidden = true; });
 els.modal.addEventListener('click', (e) => { if (e.target === els.modal) els.modal.hidden = true; });
 
-async function browse(path) {
+function formatSize(n) {
+  if (!n && n !== 0) return '';
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+  return (n / 1024 / 1024 / 1024).toFixed(1) + ' GB';
+}
+
+async function browse(path, query) {
   if (!path) return;
+  const isSearch = typeof query === 'string';
+  query = isSearch ? query.trim() : '';
+  if (!isSearch) els.searchInput.value = '';
   try {
-    const data = await api('/api/browse?path=' + encodeURIComponent(path));
+    let url = '/api/browse?path=' + encodeURIComponent(path);
+    if (query) url += '&q=' + encodeURIComponent(query);
+    const data = await api(url);
     if (data.error) throw new Error(data.error);
     browserPath = data.path;
     els.pathInput.value = data.path;
     els.currentDir.textContent = data.path;
     els.dirList.innerHTML = '';
-    if (data.parent) {
+    if (data.parent && !query) {
       const row = document.createElement('div');
       row.className = 'dir-item';
-      row.innerHTML = '<span class="dir-name">↑ 上级目录</span>';
+      const name = document.createElement('span');
+      name.className = 'dir-name';
+      name.textContent = '↑ 上级目录';
+      row.appendChild(name);
       row.onclick = () => browse(data.parent);
       els.dirList.appendChild(row);
     }
@@ -172,15 +189,36 @@ async function browse(path) {
       row.className = 'dir-item';
       const name = document.createElement('span');
       name.className = 'dir-name';
-      name.textContent = '📁 ' + entry.name;
+      if (entry.type === 'dir') {
+        name.textContent = '📁 ' + entry.name;
+      } else {
+        name.textContent = '📄 ' + entry.name + '  (' + formatSize(entry.size) + ')';
+        name.style.color = 'var(--muted)';
+        name.style.fontSize = '12px';
+      }
       row.appendChild(name);
-      row.onclick = () => browse(entry.path);
+      if (query) {
+        const loc = document.createElement('span');
+        loc.className = 'dir-hint';
+        loc.textContent = entry.path;
+        row.appendChild(loc);
+      }
+      row.onclick = () => {
+        if (entry.type === 'dir') {
+          browse(entry.path);
+        } else {
+          // 点击文件时定位到它所在的目录
+          browse(entry.path.replace(/[\\\/][^\\\/]*$/, ''));
+        }
+      };
       els.dirList.appendChild(row);
     });
     if (!data.entries || data.entries.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'dir-empty';
-      empty.textContent = '（此文件夹下没有子文件夹，可直接选择当前目录）';
+      empty.textContent = query
+        ? '（没有找到匹配项，换个关键词试试）'
+        : '（此文件夹下没有内容，可直接选择当前目录）';
       els.dirList.appendChild(empty);
     }
   } catch (e) {
@@ -201,6 +239,12 @@ els.upBtn.addEventListener('click', () => {
 els.goBtn.addEventListener('click', () => browse(els.pathInput.value.trim()));
 els.pathInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') browse(els.pathInput.value.trim());
+});
+let browseSearchTimer = null;
+els.searchInput.addEventListener('input', function () {
+  clearTimeout(browseSearchTimer);
+  const q = els.searchInput.value.trim();
+  browseSearchTimer = setTimeout(() => browse(browserPath, q), 300);
 });
 els.selectDirBtn.addEventListener('click', () => {
   els.directory.value = browserPath;
