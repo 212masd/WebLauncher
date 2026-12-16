@@ -1,0 +1,25 @@
+{
+  "host": "0.0.0.0",
+  "port": 5000,
+  "auth_token": "",
+  "allowed_ips": [],
+  "cors_allow_origin": "*",
+  "allowed_roots": [
+    "C:\\Users\\马瑞\\LocalController",
+    "D:\\b战\\BBDown_1.6.3_1080p\\core\\有趣python\\02jyw",
+    "D:\\b战\\BBDown_1.6.3_1080p\\core\\download_ytdlp通用",
+    "D:\\b战\\BBDown_1.6.3_1080p\\core\\download Bili",
+    "D:\\下载"
+  ],
+  "default_file_root": "C:\\Users\\马瑞\\LocalController\\docs",
+  "default_bat_root": "C:\\Users\\马瑞\\LocalController\\bats",
+  "max_concurrent_tasks": 1,
+  "task_timeout_default": 1800,
+  "task_timeout_max": 7200,
+  "task_keep_memory": 80,
+  "enable_power_control": true,
+  "enable_file_delete": true,
+  "enable_raw_exec": false,
+  "power_delay_default": 30,
+  "inbox_default_name": "链接收件箱.txt"
+}

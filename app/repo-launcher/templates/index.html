@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RepoLauncher - 一键初始化并推送到 GitHub</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 17V7a2 2 0 0 1 2-2h5l2 3h5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>
+        </svg>
+      </div>
+      <div>
+        <h1>RepoLauncher</h1>
+        <p>给一个目录，自动初始化并推送到 GitHub</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="pill" id="lanPill">局域网服务已就绪</span>
+      {% if auth_enabled %}<a class="pill" href="/logout" style="text-decoration:none">退出登录</a>{% endif %}
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左：配置表单 -->
+    <section class="card config-card">
+      <div class="card-head">
+        <h2>发布配置</h2>
+        <span class="step-badge">1 / 2</span>
+      </div>
+
+      <div class="form-group">
+        <label for="directory">目标目录 <span class="req">*</span></label>
+        <div class="input-row">
+          <input type="text" id="directory" placeholder="例如：D:\projects\my-app" autocomplete="off">
+          <button type="button" class="btn btn-ghost" id="browseBtn">浏览</button>
+        </div>
+        <div class="hint">该目录会被初始化为 Git 仓库（已初始化则自动跳过）</div>
+        <div class="repo-status" id="repoStatus"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="token">GitHub Token <span class="req">*</span></label>
+        <div class="input-row">
+          <input type="password" id="token" placeholder="ghp_... 或 github_pat_..." autocomplete="off">
+          <button type="button" class="btn btn-ghost" id="verifyBtn">验证</button>
+        </div>
+        <div class="hint">需要 repo 权限的 Personal Access Token，仅本次推送使用，不会明文保存在本地</div>
+        <div class="verify-result" id="verifyResult"></div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="owner">仓库所有者 <span class="req">*</span></label>
+          <input type="text" id="owner" placeholder="用户名或组织名" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="repo">仓库名 <span class="req">*</span></label>
+          <input type="text" id="repo" placeholder="my-app" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="check-label">
+          <input type="checkbox" id="privateRepo">
+          <span>创建为私有仓库（已存在的仓库不受影响）</span>
+        </label>
+      </div>
+
+      <div class="form-group">
+        <label for="commitMessage">提交信息</label>
+        <input type="text" id="commitMessage" value="Initial commit" placeholder="Initial commit">
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="branch">分支名</label>
+          <input type="text" id="branch" value="{{ default_branch }}" placeholder="main">
+        </div>
+        <div class="form-group">
+          <label for="gitName">提交者名称</label>
+          <input type="text" id="gitName" value="{{ git_user_name }}" placeholder="留空用全局配置">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="gitEmail">提交者邮箱</label>
+        <input type="text" id="gitEmail" value="{{ git_user_email }}" placeholder="留空用全局配置">
+      </div>
+
+      <button type="button" class="btn btn-primary btn-block" id="pushBtn">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19V5M5 12l7-7 7 7"/>
+        </svg>
+        <span>初始化并推送到 GitHub</span>
+      </button>
+    </section>
+
+    <!-- 右：日志与结果 -->
+    <section class="card log-card">
+      <div class="card-head">
+        <h2>运行日志</h2>
+        <span class="status-badge" id="statusBadge">待命</span>
+      </div>
+      <div class="terminal" id="terminal">
+        <div class="terminal-line muted">$ 等待任务开始 ...</div>
+      </div>
+      <div class="result-box" id="resultBox" hidden>
+        <div class="result-title">发布成功</div>
+        <a id="resultLink" href="#" target="_blank" rel="noopener"></a>
+      </div>
+      <div class="error-box" id="errorBox" hidden></div>
+      <div class="log-footer">
+        <span id="logCount">0 行日志</span>
+        <button type="button" class="btn btn-ghost btn-sm" id="clearLogBtn">清空</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 目录浏览弹窗 -->
+  <div class="modal-overlay" id="browserModal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <h3>选择目录</h3>
+        <button type="button" class="icon-btn" id="closeBrowserBtn" aria-label="关闭">&times;</button>
+      </div>
+      <div class="path-bar">
+        <button type="button" class="btn btn-ghost btn-sm" id="upBtn">上级</button>
+        <input type="text" id="pathInput" placeholder="输入路径后回车">
+        <button type="button" class="btn btn-ghost btn-sm" id="goBtn">前往</button>
+      </div>
+      <div class="drives" id="drivesRow"></div>
+      <div class="dir-list" id="dirList"></div>
+      <div class="modal-foot">
+        <span class="hint">当前目录：<b id="currentDir"></b></span>
+        <button type="button" class="btn btn-primary btn-sm" id="selectDirBtn">选择此目录</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
