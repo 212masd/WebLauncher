@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BBDown 下载调度</title>
+<style>
+:root{--bg:#0b1020;--surface:rgba(255,255,255,.06);--border:rgba(255,255,255,.12);
+  --text:#e8ecf5;--muted:#94a3b8;--ok:#22c55e;--bad:#f43f5e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--border)}
+h1{font-size:1.05rem}.sub{font-size:.72rem;color:var(--muted)}
+.pill{padding:4px 12px;border-radius:999px;font-size:.75rem;border:1px solid var(--border)}
+.pill.on{color:var(--ok);border-color:var(--ok)}.pill.off{color:var(--bad);border-color:var(--bad)}
+.btn{cursor:pointer;padding:8px 16px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.btn.primary{background:linear-gradient(135deg,#6366f1,#8b5cf6);font-weight:600}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:wait}
+.ctrl{display:flex;gap:10px;align-items:center;padding:12px 24px}
+iframe{flex:1;width:100%;border:none;background:#fff}
+.empty{flex:1;display:grid;place-items:center;color:var(--muted);text-align:center;line-height:2}
+a{color:#8ab4ff}
+[hidden]{display:none!important}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1>⬇️ BBDown 下载调度服务器</h1><div class="sub">MultiDown 多站点队列调度 · 子进程 :9987 · HTTP API 可用</div></div>
+  <span id="pill" class="pill off">检查中…</span>
+</header>
+<div class="ctrl">
+  <button id="b-start" class="btn primary">▶ 启动服务</button>
+  <button id="b-stop" class="btn danger">■ 停止</button>
+  <a href="app/" target="_blank">API 新标签页 ↗</a>
+</div>
+<iframe id="frame" hidden></iframe>
+<div id="empty" class="empty">服务未运行 —— 点「▶ 启动服务」。<br>
+该应用以 HTTP API 为主（投喂 urls.txt / 队列查询），启动后即可在原流程中使用。</div>
+<script>
+const $=s=>document.querySelector(s);
+async function refresh(){
+  try{
+    const st=await (await fetch('ctrl/status')).json();
+    const on=st.running;
+    $('#pill').textContent=on?(st.reachable?'运行中 · 端口 '+st.port:'启动中…'):'已停止';
+    $('#pill').className='pill '+(on?'on':'off');
+    $('#b-start').disabled=on; $('#b-stop').disabled=!on;
+    if(on&&!st.reachable) setTimeout(refresh,1500);
+  }catch(e){ $('#pill').textContent='宿主不可达'; }
+}
+$('#b-start').onclick=async()=>{ $('#b-start').disabled=true; $('#pill').textContent='启动中…';
+  await fetch('ctrl/start',{method:'POST'}); setTimeout(refresh,800); };
+$('#b-stop').onclick=async()=>{ await fetch('ctrl/stop',{method:'POST'}); refresh(); };
+refresh(); setInterval(refresh,5000);
+</script>
+</body>
+</html>

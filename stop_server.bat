@@ -1,9 +1,7 @@
 @echo off
-rem ============================================================
-rem  LanSoftCenter - Stop the server listening on TCP 8765
-rem ============================================================
+rem  WebLauncher - Stop the server listening on TCP 8765
 set PORT=8765
-echo Stopping LanSoftCenter on port %PORT% ...
+echo Stopping WebLauncher on port %PORT% ...
 set FOUND=0
 for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":%PORT% " ^| findstr LISTENING') do (
   echo Killing PID %%a

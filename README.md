@@ -71,3 +71,56 @@ WebLauncher/
 ## 许可证
 
 [MIT](LICENSE) © 2026 212masd
+
+---
+
+## 🆕 v2.0 · 现代化重构（2026-12）
+
+旧版单文件 `server.py`（标准库 + 内嵌 HTML + bat 脚本）已重构为模块化 FastAPI 应用：
+
+```text
+WebLauncher/
+├── run.py                  # 新入口（替代旧 bat 逻辑）
+├── requirements.txt        # fastapi + uvicorn
+├── weblauncher/
+│   ├── main.py             # FastAPI 应用工厂（局域网白名单中间件）
+│   ├── api.py              # REST API（登录/扫描/启动/管理）
+│   ├── scanner.py          # 稳健扫描器（按盘符、三重预算、结果缓存）
+│   ├── plugins.py          # 插件网关（热加载）
+│   ├── auth.py             # PBKDF2 + Session + 登录限速
+│   └── config.py           # 原子读写配置
+├── frontend/               # 现代化前端（深色玻璃拟态，原生 JS 无构建）
+└── apps/                   # 🔌 插件目录：放入即自动挂载 /apps/<name>/
+    ├── _插件模板/           # 复制此目录开发你的插件
+    └── sample-clock/       # 示例插件
+```
+
+### 插件开发
+
+两种插件形态（`apps/` 下新建目录即生效，约 10 秒内自动热加载）：
+
+**1. 轻量插件** —— 复制 `apps/_插件模板/`，写 `plugin.py`（`META` + `create_router()`）和 `static/index.html`：
+- API 挂载在 `/apps/<名字>/api/...`，前端页面在 `/apps/<名字>/`
+
+**2. 子进程托管插件**（把现有独立应用挂进来，零代码修改）—— 参考 `apps/01manager/`、`apps/bbdown/`、`apps/repo-launcher/`：
+- `plugin.py` 声明 `META`（含 `mount_all: True`）+ 应用文件路径与端口，用 `spawn.AppManager` 托管子进程
+- 落地页 `/apps/<名字>/`（启动/停止按钮 + iframe 嵌入），控制接口 `ctrl/{status,start,stop}`，应用本体代理在 `/apps/<名字>/app/...`
+- 适配层自动注入 fetch/XHR 路径补丁 + `<base>`，旧应用里根绝对路径的请求会自动落到代理前缀下
+- 共享适配层源码在 `apps/_shared/spawn.py`（`_` 开头目录不作为插件扫描）
+
+### 稳健扫描（不狂扫）
+
+- 按盘符/扫描根目录分批扫描，每目录受 **深度（默认 3 层）+ 目录数（500）+ 时间（2 秒）** 三重预算约束
+- 跳过 `$RECYCLE.BIN`、`System Volume Information`、`node_modules` 等系统/噪音目录
+- 结果按根目录 mtime 缓存，未变化时增量跳过
+- 检测到新固定磁盘（如 C:、G:）时页面顶部提示，**由你点击决定**是否加入扫描，绝不自动全盘扫描
+
+### 启动
+
+```bash
+双击 启动软件中心.bat        # 自动创建 .venv 并安装依赖
+python run.py               # 或手动运行
+stop_server.bat             # 停止服务
+```
+
+旧版单文件 `server.py` 保留作参考，不再被任何脚本引用。

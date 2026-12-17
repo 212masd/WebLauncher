@@ -1,0 +1,81 @@
+{
+  "listen_port": 9987,
+  "token": "bdown_lan_2026",
+  "queue_file": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download Bili\\UPSpace\\.queue.json",
+  "lock_file": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download Bili\\UPSpace\\.downloading.lock",
+  "fallback_site": null,
+  "sites": {
+    "bilibili": {
+      "match": [
+        "bilibili.com",
+        "b23.tv"
+      ],
+      "bat": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download Bili\\downvideoUPSpace.bat",
+      "urls_txt": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download Bili\\UPSpace\\urls.txt",
+      "download_dir": "D:\\下载\\D盘bili视频\\202660815剪辑ai动画"
+    },
+    "iwara": {
+      "match": [
+        "iwara.tv"
+      ],
+      "bat": "D:\\b战\\BBDown_1.6.3_1080p\\core\\downloadIwara\\01_立即下载_调度版.bat",
+      "urls_txt": "D:\\b战\\BBDown_1.6.3_1080p\\core\\downloadIwara\\lists\\调度投喂清单.txt",
+      "download_dir": "D:\\下载\\Iwara视频"
+    },
+    "hanime1": {
+      "match": [
+        "hanime1.me"
+      ],
+      "bat": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download hanime1\\download hanime1-0720\\douyinHanime1Downloader获得到idm.bat",
+      "urls_txt": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download hanime1\\download hanime1-0720\\Hanime1Links.txt",
+      "download_dir": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download hanime1\\download hanime1-0720"
+    },
+    "pixiv": {
+      "match": [
+        "pixiv.net/artworks"
+      ],
+      "bat": "D:\\b战\\BBDown_1.6.3_1080p\\core\\downloadPixvix\\01_立即下载_调度版.bat",
+      "urls_txt": "D:\\b战\\BBDown_1.6.3_1080p\\core\\downloadPixvix\\config\\links.txt",
+      "download_dir": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download pixiv\\TODO_视频输出目录"
+    },
+    "youtube": {
+      "match": [
+        "youtube.com",
+        "youtu.be"
+      ],
+      "bat": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download_youtube\\01_立即下载_调度版.bat",
+      "urls_txt": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download_youtube\\lists\\调度投喂清单.txt",
+      "download_dir": "D:\\下载\\Youtube视频"
+    },
+    "huangguoai": {
+      "match": [
+        "huangguoai.com",
+        "yd-lphu-hls.hzjvlo.cn",
+        "yd-lphu-hls.tjyyjk.cn",
+        "yd-hls.hzjvlo.cn",
+        "hzjvlo.cn",
+        "yd-lphu-hls.bustvg.cn"
+      ],
+      "bat": "D:\\b战\\BBDown_1.6.3_1080p\\core\\downloadMissAV\\01_黄果视频_调度版.bat",
+      "urls_txt": "D:\\b战\\BBDown_1.6.3_1080p\\core\\downloadMissAV\\config\\huangguo_list.txt",
+      "download_dir": "D:\\下载\\黄果视频"
+    },
+    "surit": {
+      "match": [
+        "surrit.com",
+        "N_m3u8DL-RE"
+      ],
+      "bat": "D:\\b战\\BBDown_1.6.3_1080p\\core\\downloadMissAV\\02_MissAV视频_调度版.bat",
+      "urls_txt": "D:\\b战\\BBDown_1.6.3_1080p\\core\\downloadMissAV\\config\\missav_list.txt",
+      "download_dir": "D:\\下载\\Av视频"
+    },
+    "nhentai": {
+      "match": [
+        "nhentai.net"
+      ],
+      "bat": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download_Nhentai_ai_20261215\\downloadNhentai.bat",
+      "urls_txt": "D:\\b战\\BBDown_1.6.3_1080p\\core\\download_Nhentai_ai_20261215\\gallery-dl\\urls.txt",
+      "download_dir": "D:\\下载\\comic"
+    }
+  }
+}
