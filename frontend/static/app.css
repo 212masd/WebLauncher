@@ -131,9 +131,11 @@ body {
 .app-strip {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 4.2rem;
-  opacity: .22;
+  height: 3.6rem;
+  opacity: .13;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000, transparent);
+  mask-image: linear-gradient(#000, transparent);
 }
 
 .app-icon {
@@ -164,8 +166,16 @@ body {
   text-decoration: none;
   border: 0;
   background: transparent;
+  box-shadow: none;
+  padding: 0;
 }
-.app-menu-btn:hover { background: var(--bs-tertiary-bg); color: var(--bs-body-color); }
+.app-menu-btn:hover,
+.app-menu-btn:focus-visible {
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+}
+.app-menu-btn:focus { box-shadow: none; outline: none; }
+.app-menu-btn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
 
 /* ---------- 骨架屏 ---------- */
 .skeleton {
@@ -294,12 +304,12 @@ body {
 }
 
 /* 无 Bootstrap 时的最小兜底（只补齐布局关键点） */
-html:not([data-wl-bs]) .container,
-html:not([data-wl-bs]) .container-fluid { max-width: 1280px; margin: 0 auto; padding: 0 1rem; }
-html:not([data-wl-bs]) .app-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-html:not([data-wl-bs]) .app-card { border: 1px solid #334; padding: 1rem; background: #111a2e; color: #e8ecf5; }
-html:not([data-wl-bs]) .d-flex { display: flex; }
-html:not([data-wl-bs]) .btn { border: 1px solid #445; padding: .45rem .9rem; border-radius: .6rem; background: #1b2540; color: #e8ecf5; cursor: pointer; }
+html.wl-no-bs .container,
+html.wl-no-bs .container-fluid { max-width: 1280px; margin: 0 auto; padding: 0 1rem; }
+html.wl-no-bs .app-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+html.wl-no-bs .app-card { border: 1px solid #334; padding: 1rem; background: #111a2e; color: #e8ecf5; }
+html.wl-no-bs .d-flex { display: flex; }
+html.wl-no-bs .btn { border: 1px solid #445; padding: .45rem .9rem; border-radius: .6rem; background: #1b2540; color: #e8ecf5; cursor: pointer; }
 
 /* 尊重减少动画偏好 */
 @media (prefers-reduced-motion: reduce) {
@@ -314,3 +324,7 @@ html:not([data-wl-bs]) .btn { border: 1px solid #445; padding: .45rem .9rem; bor
   .app-card:hover,
   .cat-chip:hover { transform: none; }
 }
+
+/* 图标字体不可用时隐藏字形，避免出现豆腐块（标签文字仍可读） */
+.wl-no-icons .bi::before { content: "" !important; }
+.wl-no-icons .bi { display: inline-block; width: 0; margin: 0 !important; }

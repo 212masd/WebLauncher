@@ -139,9 +139,15 @@
         (count ? ' <span class="badge rounded-pill text-bg-light text-dark">' + count + "</span>" : "");
       btn.addEventListener("click", function () {
         state.cat = c;
-        renderCats();
+        // 只切换状态类，不重建胶囊（保留滚动位置与焦点）
+        Array.prototype.forEach.call(bar.children, function (node) {
+          var on = node.dataset.cat === c;
+          node.classList.toggle("active", on);
+          node.setAttribute("aria-pressed", on ? "true" : "false");
+        });
         renderGrid();
       });
+      btn.dataset.cat = c;
       bar.appendChild(btn);
     });
   }
@@ -489,6 +495,11 @@
       e.preventDefault();
       openDrawer();
     });
+    // Bootstrap 打开抽屉时刷新管理数据
+    var drawerEl = $("#drawer");
+    drawerEl.addEventListener("show.bs.offcanvas", function () {
+      refreshDrawer();
+    });
     $("#btn-close-drawer").addEventListener("click", function () {
       if (hasBS()) { return; }
       $("#drawer").classList.remove("show");
@@ -635,8 +646,21 @@
     if (btn) { btn.title = dark ? "切换到浅色模式" : "切换到深色模式"; }
   }
 
+  /* ---------------- 图标字体保护 ---------------- */
+  function guardIcons() {
+    if (!document.fonts || !document.fonts.check) { return; }
+    document.fonts.ready.then(function () {
+      try {
+        if (!document.fonts.check('16px "bootstrap-icons"')) {
+          document.documentElement.classList.add("wl-no-icons");
+        }
+      } catch (e) { /* 忽略 */ }
+    });
+  }
+
   /* ---------------- 启动 ---------------- */
   function boot() {
+    guardIcons();
     // Bootstrap 加载状态标记（CSS 兜底选择器依赖）
     if (hasBS()) { document.documentElement.setAttribute("data-wl-bs", "1"); }
     if (window.__wlCssFail || window.__wlJsFail) {

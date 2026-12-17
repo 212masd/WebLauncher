@@ -73,6 +73,17 @@
     });
   });
 
+  // 图标字体不可用时隐藏字形，避免豆腐块
+  if (document.fonts && document.fonts.check) {
+    document.fonts.ready.then(function () {
+      try {
+        if (!document.fonts.check('16px "bootstrap-icons"')) {
+          document.documentElement.classList.add("wl-no-icons");
+        }
+      } catch (e) { /* 忽略 */ }
+    });
+  }
+
   // 首次进入：显示局域网访问地址（保持原有行为）
   fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
     var info = document.getElementById("access-info");
