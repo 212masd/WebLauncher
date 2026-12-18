@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🦝 小浣熊工具箱 · 客户端桥接</title>
+<style>
+  :root {
+    --bg1: #0b1020;
+    --bg2: #131a33;
+    --card: rgba(255, 255, 255, .06);
+    --card-border: rgba(255, 255, 255, .10);
+    --text: #e8ecf5;
+    --text-dim: #9aa5c4;
+    --grad1: #6366f1;
+    --grad2: #22d3ee;
+    --warn-bg: rgba(234, 179, 8, .14);
+    --warn-border: rgba(234, 179, 8, .35);
+    --warn-text: #fde68a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 100%);
+    color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    padding: 28px 22px 60px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  header h1 { font-size: 24px; letter-spacing: 1px; }
+  header .sub { color: var(--text-dim); font-size: 13px; margin-top: 6px; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button, .btn {
+    border: none; cursor: pointer; color: #fff;
+    background: linear-gradient(135deg, var(--grad1), var(--grad2));
+    border-radius: var(--radius); padding: 9px 16px; font-size: 13px;
+    transition: opacity .15s, transform .1s;
+  }
+  button:hover, .btn:hover { opacity: .88; }
+  button:active { transform: scale(.97); }
+  button.ghost { background: var(--card); border: 1px solid var(--card-border); color: var(--text); }
+  button.danger { background: rgba(239, 68, 68, .18); border: 1px solid rgba(239,68,68,.35); color: #fca5a5; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  .banner {
+    display: none;
+    background: var(--warn-bg); border: 1px solid var(--warn-border);
+    color: var(--warn-text); border-radius: var(--radius);
+    padding: 12px 16px; font-size: 13px; line-height: 1.7; margin-bottom: 18px;
+  }
+  .banner.show { display: block; }
+  .banner b { color: #fef3c7; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: var(--radius); padding: 18px; backdrop-filter: blur(10px);
+  }
+  .card.full { grid-column: 1 / -1; }
+  .card h2 { font-size: 15px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .kv { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; margin-bottom: 10px; }
+  .kv .item { background: rgba(255,255,255,.04); border: 1px solid var(--card-border); border-radius: 10px; padding: 8px 12px; }
+  .kv .item b { color: var(--text); }
+  .kv .item span { color: var(--text-dim); }
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+    border: 1px solid var(--card-border);
+  }
+  .badge.up { color: #86efac; background: rgba(34,197,94,.12); }
+  .badge.down { color: #fca5a5; background: rgba(239,68,68,.14); }
+  .badge.warn { color: var(--warn-text); background: var(--warn-bg); }
+  .badge.dim { color: var(--text-dim); background: rgba(255,255,255,.05); }
+
+  .form-row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; margin-bottom: 14px; }
+  @media (max-width: 620px) { .form-row { grid-template-columns: 1fr; } }
+  .field label { display: block; font-size: 12.5px; color: var(--text-dim); margin-bottom: 6px; }
+  .field select, .field input {
+    width: 100%; background: rgba(255,255,255,.07); border: 1px solid var(--card-border);
+    border-radius: 10px; color: var(--text); padding: 9px 11px; font-size: 13px; outline: none;
+  }
+  .field select:focus, .field input:focus { border-color: var(--grad1); }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+
+  .plan { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; max-height: 320px; overflow-y: auto; }
+  .plan-item { background: rgba(255,255,255,.04); border: 1px solid var(--card-border); border-radius: 12px; padding: 11px 13px; font-size: 13px; }
+  .plan-item .head { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .plan-item .name { font-weight: 600; }
+  .plan-item .meta { color: var(--text-dim); font-size: 12px; margin-top: 5px; word-break: break-all; }
+  .plan-item .result { margin-top: 7px; font-size: 12.5px; }
+  .result.ok { color: #86efac; }
+  .result.fail { color: #fca5a5; }
+  .empty { color: var(--text-dim); font-size: 13px; text-align: center; padding: 26px 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--card-border); text-align: left; }
+  th { color: var(--text-dim); font-weight: 500; }
+  td.mono { font-family: Consolas, "Courier New", monospace; }
+
+  .mask {
+    position: fixed; inset: 0; background: rgba(5,8,18,.65); z-index: 30;
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .mask.show { display: flex; }
+  .dialog {
+    width: 100%; max-width: 560px; background: var(--bg2);
+    border: 1px solid var(--card-border); border-radius: var(--radius); padding: 22px;
+    max-height: 88vh; overflow-y: auto;
+  }
+  .dialog h3 { font-size: 16px; margin-bottom: 12px; }
+  .dialog .note { font-size: 13px; color: var(--text-dim); line-height: 1.7; margin-bottom: 14px; }
+  .dialog .plan-mini { max-height: 180px; overflow-y: auto; margin-bottom: 14px; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  .warn-text { color: var(--warn-text); }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 50;
+    background: var(--bg2); border: 1px solid var(--card-border); border-radius: 12px;
+    padding: 11px 18px; font-size: 13px; max-width: 80vw; display: none;
+    box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  #toast.error { border-color: rgba(239,68,68,.4); color: #fca5a5; }
+  #toast.ok { border-color: rgba(34,197,94,.35); color: #86efac; }
+  .loading { color: var(--text-dim); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🦝 小浣熊工具箱 · 客户端桥接</h1>
+      <div class="sub">只读接入 小浣熊工作/wl_client：探活 · 条目预览 · dry-run 批量启动 · 监控快照</div>
+    </div>
+    <div class="toolbar">
+      <button id="btn-refresh" class="ghost" type="button">↻ 刷新全部</button>
+    </div>
+  </header>
+
+  <div class="banner" id="degraded-banner">
+    <b>工具库处于降级状态：</b><span id="degraded-reason"></span><br>
+    <span class="loading">修复建议：确认 <span class="mono">D:\WebLauncher\小浣熊工作\</span> 目录与
+    <span class="mono">wl_client.py</span> 存在且可读；本插件仅以 sys.path 只读引用，不复制副本。</span>
+  </div>
+
+  <div class="grid">
+    <!-- ① 连通 / 延迟 -->
+    <section class="card">
+      <h2>📡 连通状态 · 往返延迟</h2>
+      <div class="kv">
+        <div class="item"><span>可达性：</span><b id="ping-reachable">—</b></div>
+        <div class="item"><span>延迟：</span><b id="ping-latency">—</b></div>
+        <div class="item"><span>目标：</span><b id="ping-url" class="mono">—</b></div>
+      </div>
+      <div class="kv" id="ping-info"></div>
+      <div id="ping-error" class="empty" style="display:none"></div>
+    </section>
+
+    <!-- ② 条目数 + 启动表单 -->
+    <section class="card">
+      <h2>📋 软件条目 · 批量启动</h2>
+      <div class="kv">
+        <div class="item"><span>条目数：</span><b id="apps-count">—</b></div>
+        <div class="item"><span>分类：</span><b id="apps-categories">—</b></div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>匹配方式</label>
+          <select id="f-mode">
+            <option value="name">按名称 / ID</option>
+            <option value="category">按分类</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>名称 / ID 或分类名</label>
+          <input id="f-value" placeholder="例如：VS Code / 开发办公">
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btn-preview" type="button">🔍 预览计划（dry-run）</button>
+        <button id="btn-launch" class="danger" type="button">🚀 真启动（二次确认）</button>
+      </div>
+      <div class="plan" id="plan-list"><div class="empty">先点「预览计划（dry-run）」查看将命中的条目</div></div>
+    </section>
+
+    <!-- ③ 监控快照 -->
+    <section class="card full">
+      <h2>🩺 服务监控快照</h2>
+      <div class="kv" id="monitor-summary"></div>
+      <div id="monitor-list"></div>
+    </section>
+  </div>
+</div>
+
+<!-- 二次确认弹窗 -->
+<div class="mask" id="mask">
+  <div class="dialog">
+    <h3>🚀 真启动二次确认</h3>
+    <div class="note">
+      即将真正启动 <b id="confirm-count">0</b> 个程序。此操作有副作用，
+      请在下方输入框<b class="warn-text">精确输入「确认启动」</b>后才能继续；
+      输入不一致将被拒绝，不会启动任何程序。
+    </div>
+    <div class="plan-mini" id="confirm-plan"></div>
+    <div class="field">
+      <label>输入「确认启动」以解锁按钮</label>
+      <input id="f-confirm" autocomplete="off" placeholder="确认启动">
+    </div>
+    <div class="dialog-actions">
+      <button class="ghost" id="btn-cancel" type="button">取消</button>
+      <button id="btn-confirm" type="button" disabled>确认启动</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  var lastPlan = [];
+  var lastMode = "name";
+  var lastValue = "";
+
+  function $(id) { return document.getElementById(id); }
+
+  function toast(msg, kind) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.className = kind || "ok";
+    t.style.display = "block";
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function () { t.style.display = "none"; }, 2800);
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  async function api(method, url, body) {
+    var opt = { method: method, headers: { "Content-Type": "application/json" } };
+    if (body !== undefined) opt.body = JSON.stringify(body);
+    var res = await fetch("api" + url, opt);
+    if (res.status === 401) {
+      toast("请先登录 WebLauncher 控制台", "error");
+      throw new Error("401");
+    }
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+      toast(data.detail || ("请求失败 " + res.status), "error");
+      throw new Error(data.detail || ("HTTP " + res.status));
+    }
+    return data;
+  }
+
+  function showBanner(reason) {
+    if (reason) {
+      $("degraded-banner").classList.add("show");
+      $("degraded-reason").textContent = reason;
+    } else {
+      $("degraded-banner").classList.remove("show");
+    }
+  }
+
+  // ---------------- ① 连通 / 延迟 ----------------
+  async function loadPing() {
+    try {
+      var d = await api("GET", "/ping");
+      if (d.degraded) { showBanner(d.reason); return; }
+      $("ping-reachable").innerHTML = d.reachable
+        ? '<span class="badge up">可达</span>'
+        : '<span class="badge down">不可达</span>';
+      $("ping-latency").textContent = (d.latency_ms == null ? "—" : d.latency_ms + " ms");
+      $("ping-url").textContent = d.base_url || "—";
+      var info = d.info || {};
+      var rows = [
+        ["会话用户", info.username || "—"],
+        ["局域网限制", info.lan_only == null ? "—" : (info.lan_only ? "开启" : "关闭")],
+        ["服务端口", info.port || "—"]
+      ];
+      $("ping-info").innerHTML = rows.map(function (r) {
+        return '<div class="item"><span>' + esc(r[0]) + "：</span><b>" + esc(r[1]) + "</b></div>";
+      }).join("");
+      var errBox = $("ping-error");
+      if (d.error) { errBox.style.display = "block"; errBox.textContent = "原因：" + d.error; }
+      else { errBox.style.display = "none"; }
+    } catch (e) { /* 提示已在 api 内 */ }
+  }
+
+  // ---------------- ② 条目 ----------------
+  function renderPlan(plan, results) {
+    lastPlan = plan || [];
+    var box = $("plan-list");
+    if (!lastPlan.length) {
+      box.innerHTML = '<div class="empty">没有命中任何条目</div>';
+      return;
+    }
+    var resMap = {};
+    (results || []).forEach(function (x) { resMap[x.id] = x; });
+    box.innerHTML = lastPlan.map(function (p, i) {
+      var r = resMap[p.id];
+      var resultHtml = "";
+      if (r) {
+        resultHtml = r.ok
+          ? '<div class="result ok">✔ 已启动：' + esc(r.message || "") + "</div>"
+          : '<div class="result fail">✘ 失败：' + esc(r.error || "") + "</div>";
+      }
+      return '<div class="plan-item">' +
+        '<div class="head"><span class="name">' + esc(p.name || p.id) + "</span>" +
+        '<span class="badge dim">' + esc(p.kind || "—") + "</span></div>" +
+        '<div class="meta">id: ' + esc(p.id) + " · 分类: " + esc(p.category || "—") +
+        " · 来源: " + esc(p.source || "—") + "</div>" + resultHtml +
+      "</div>";
+    }).join("");
+  }
+
+  async function loadApps() {
+    try {
+      var d = await api("GET", "/apps-count");
+      if (d.degraded) { showBanner(d.reason); return; }
+      $("apps-count").textContent = d.count == null ? "—" : d.count;
+      $("apps-categories").textContent = (d.categories || []).join(" / ") || "—";
+      if (!d.preview || !d.preview.length) return;
+      var box = $("plan-list");
+      box.innerHTML = d.preview.map(function (p) {
+        return '<div class="plan-item">' +
+          '<div class="head"><span class="name">' + esc(p.name || p.id) + "</span>" +
+          '<span class="badge dim">' + esc(p.category || "—") + "</span></div>" +
+          '<div class="meta">id: ' + esc(p.id) + "</div>" +
+        "</div>";
+      }).join("");
+    } catch (e) { /* 提示已在 api 内 */ }
+  }
+
+  async function preview() {
+    lastMode = $("f-mode").value;
+    lastValue = $("f-value").value.trim();
+    if (!lastValue) { toast("请填写名称 / ID 或分类名", "error"); return; }
+    try {
+      var d = await api("POST", "/launch", {
+        mode: lastMode, value: lastValue, dry_run: true, confirm: ""
+      });
+      if (d.degraded) { showBanner(d.reason); return; }
+      if (d.error) { toast(d.error, "error"); renderPlan(d.plan || [], []); return; }
+      renderPlan(d.plan || [], []);
+      toast("dry-run 预览：共 " + d.plan_count + " 项，未启动任何程序");
+    } catch (e) { /* 提示已在 api 内 */ }
+  }
+
+  // ---------------- 二次确认弹窗 ----------------
+  function openModal() {
+    if (!lastPlan.length) { toast("请先点「预览计划（dry-run）」确认命中条目", "error"); return; }
+    $("confirm-count").textContent = lastPlan.length;
+    $("confirm-plan").innerHTML = lastPlan.map(function (p) {
+      return '<div class="plan-item"><span class="name">' + esc(p.name || p.id) + "</span>" +
+        '<div class="meta">' + esc(p.category || "—") + "</div></div>";
+    }).join("");
+    $("f-confirm").value = "";
+    $("btn-confirm").disabled = true;
+    $("mask").classList.add("show");
+  }
+
+  function closeModal() { $("mask").classList.remove("show"); }
+
+  $("f-confirm").addEventListener("input", function () {
+    $("btn-confirm").disabled = ($("f-confirm").value !== "确认启动");
+  });
+
+  $("btn-cancel").onclick = closeModal;
+  $("mask").addEventListener("click", function (e) { if (e.target === $("mask")) closeModal(); });
+
+  async function confirmLaunch() {
+    if ($("f-confirm").value !== "确认启动") {
+      toast("确认文本不匹配，已拒绝", "error"); return;
+    }
+    $("btn-confirm").disabled = true;
+    try {
+      var d = await api("POST", "/launch", {
+        mode: lastMode, value: lastValue, dry_run: false, confirm: "确认启动"
+      });
+      if (d.degraded) { showBanner(d.reason); closeModal(); return; }
+      if (d.rejected) { toast(d.error || "二次确认未通过", "error"); closeModal(); return; }
+      renderPlan(d.plan || lastPlan, d.results || []);
+      toast("完成：成功 " + (d.ok_count || 0) + "，失败 " + (d.fail_count || 0));
+      closeModal();
+      loadMonitor();
+    } catch (e) { $("btn-confirm").disabled = false; }
+  }
+  $("btn-confirm").onclick = confirmLaunch;
+
+  // ---------------- ③ 监控快照 ----------------
+  async function loadMonitor() {
+    try {
+      var d = await api("GET", "/monitor");
+      if (d.degraded) { showBanner(d.reason); $("monitor-summary").innerHTML = ""; return; }
+      var s = d.service || {};
+      var badge = s.reachable ? '<span class="badge up">存活</span>' : '<span class="badge down">无响应</span>';
+      $("monitor-summary").innerHTML =
+        '<div class="item"><span>状态：</span><b>' + badge + "</b></div>" +
+        '<div class="item"><span>延迟：</span><b>' + (s.latency_ms == null ? "—" : s.latency_ms + " ms") + "</b></div>" +
+        '<div class="item"><span>条目数：</span><b>' + (s.app_count == null ? "—" : s.app_count) + "</b></div>" +
+        '<div class="item"><span>目标：</span><b class="mono">' + esc(d.base_url || "—") + "</b></div>" +
+        '<div class="item"><span>采集时间：</span><b>' + esc(d.checked_at || "—") + "</b></div>";
+      if (s.error) {
+        $("monitor-summary").innerHTML +=
+          '<div class="item"><span>原因：</span><b class="warn-text">' + esc(s.error) + "</b></div>";
+      }
+      var rows = d.local_listeners || [];
+      if (!rows.length) {
+        $("monitor-list").innerHTML = '<div class="empty">本机暂未取到监听端口信息</div>';
+        return;
+      }
+      $("monitor-list").innerHTML =
+        "<table><thead><tr><th>地址</th><th>端口</th><th>PID</th><th>进程</th><th>角色</th></tr></thead><tbody>" +
+        rows.map(function (r) {
+          return "<tr><td class='mono'>" + esc(r.addr) + "</td><td class='mono'>" + esc(r.port) +
+            "</td><td class='mono'>" + esc(r.pid) + "</td><td>" + esc(r.proc || "?") +
+            "</td><td>" + esc(r.role || "—") + "</td></tr>";
+        }).join("") + "</tbody></table>";
+    } catch (e) { /* 提示已在 api 内 */ }
+  }
+
+  // ---------------- 事件绑定 ----------------
+  $("btn-preview").onclick = preview;
+  $("btn-launch").onclick = openModal;
+  $("btn-refresh").onclick = function () {
+    loadStatus(); loadPing(); loadApps(); loadMonitor();
+  };
+
+  async function loadStatus() {
+    try {
+      var d = await api("GET", "/status");
+      if (d.degraded) { showBanner(d.reason); return; }
+      showBanner("");
+    } catch (e) { /* 提示已在 api 内 */ }
+  }
+
+  loadStatus();
+  loadPing();
+  loadApps();
+  loadMonitor();
+})();
+</script>
+</body>
+</html>

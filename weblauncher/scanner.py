@@ -21,96 +21,56 @@ from .config import get_scan_roots
 logger = logging.getLogger("weblauncher.scan")
 
 # ------------------------------------------------------------------
-# 分类规则（沿用旧版已调优的规则表）
+# 分类规则（规则层见 weblauncher/rules.py，数据在 config/分类规则.json）
 # ------------------------------------------------------------------
-CATEGORIES = ["全部", "下载工具", "影音娱乐", "通讯社交", "游戏娱乐", "开发办公",
-              "系统工具", "网络网盘", "安装包", "其他"]
+from . import rules as _rules
 
-CATEGORY_EMOJI = {
-    "下载工具": "⬇️", "影音娱乐": "🎬", "通讯社交": "💬", "游戏娱乐": "🎮",
-    "开发办公": "💻", "系统工具": "🛠️", "网络网盘": "🌐", "安装包": "📦", "其他": "✨",
-}
-CATEGORY_GRADIENT = {
-    "下载工具": "linear-gradient(135deg,#3b82f6,#06b6d4)",
-    "影音娱乐": "linear-gradient(135deg,#ec4899,#f43f5e)",
-    "通讯社交": "linear-gradient(135deg,#22c55e,#10b981)",
-    "游戏娱乐": "linear-gradient(135deg,#8b5cf6,#d946ef)",
-    "开发办公": "linear-gradient(135deg,#0ea5e9,#6366f1)",
-    "系统工具": "linear-gradient(135deg,#f59e0b,#f97316)",
-    "网络网盘": "linear-gradient(135deg,#6366f1,#3b82f6)",
-    "安装包": "linear-gradient(135deg,#64748b,#475569)",
-    "其他": "linear-gradient(135deg,#a78bfa,#f0abfc)",
-}
 
-DIR_CATEGORY = {
-    "_installers": "安装包", "11": "游戏娱乐", "2": "系统工具", "360": "系统工具",
-    "7-zip": "系统工具", "安装包_软件": "安装包", "按键精灵": "系统工具",
-    "大模型": "开发办公", "局域网工具": "网络网盘", "局域网互传工具": "网络网盘",
-    "新建文件夹": "其他", "右键管家": "系统工具", "桌面宠物": "游戏娱乐",
-    "beyondeffects": "影音娱乐", "clash verge": "网络网盘", "desktoplite": "系统工具",
-    "doubao": "开发办公", "ea": "系统工具", "eagle": "影音娱乐", "ecloud": "网络网盘",
-    "evcapture": "影音娱乐", "fastvideocataloger": "影音娱乐", "flashcenter": "系统工具",
-    "game manager": "游戏娱乐", "google": "网络网盘", "htplatform": "游戏娱乐",
-    "huochat": "通讯社交", "i18n": "其他", "kedou": "其他", "kingsoft": "开发办公",
-    "kodi": "影音娱乐", "kwifi": "网络网盘", "lenovoonelite": "网络网盘",
-    "meshcentral": "网络网盘", "microsoft": "系统工具", "microsoft vs code": "开发办公",
-    "microvirt": "游戏娱乐", "netease": "游戏娱乐", "notepad++": "开发办公",
-    "notion": "开发办公", "opecomupter": "系统工具", "openvr_driver": "游戏娱乐",
-    "pardox": "游戏娱乐", "pcstory5.0": "游戏娱乐", "pdfgear": "开发办公",
-    "potplayer": "影音娱乐", "python": "开发办公", "qbittorrent": "下载工具",
-    "qingfeng": "通讯社交", "qqpcmgr": "系统工具", "qqplayer": "影音娱乐",
-    "quark-cloud-drive": "网络网盘", "sd": "游戏娱乐", "sdk": "开发办公",
-    "sogou": "系统工具", "sogoupinyin": "系统工具", "steamtol": "游戏娱乐",
-    "steamvr_utils": "游戏娱乐", "tabbit": "网络网盘", "telegram desktop": "通讯社交",
-    "typora": "开发办公", "ultraiso": "系统工具", "videocat": "影音娱乐",
-    "vm": "系统工具", "web download manager": "下载工具", "weiixn": "通讯社交",
-    "xmind": "开发办公", "yacreader": "影音娱乐",
-}
+def _refresh_rule_tables() -> None:
+    """从规则层刷新模块级表（保持 scanner.CATEGORIES 等旧引用照旧可用）。"""
+    global CATEGORIES, CATEGORY_EMOJI, CATEGORY_GRADIENT
+    CATEGORIES = _rules.categories()
+    CATEGORY_EMOJI = _rules.emoji()
+    CATEGORY_GRADIENT = _rules.gradient()
 
-CATEGORY_KEYWORDS = [
-    ("下载工具", ["bbdown", "douyindownloader", "downloadtool", "qbittorrent",
-                 "web download", "idm", "gopeed", "abdm", "xdm", "you-get",
-                 "cat-catch", "torrent", "aria2", "motrix", "迅雷", "下载", "抖音下载"]),
-    ("影音娱乐", ["kodi", "potplayer", "qqplayer", "video", "影音", "视频", "播放",
-                 "影视", "哔哩", "bilibili", "iwara", "pixiv", "漫画", "yacreader",
-                 "reader", "cataloger", "videocat", "evcapture", "beyondeffects",
-                 "eagle", "录屏", "特效", "音乐", "cloudmusic", "网易云", "酷狗", "qq音乐"]),
-    ("通讯社交", ["telegram", "huochat", "qingfeng", "heybox", "黑盒", "火柴",
-                 "wechat", "weiixn", "微信", "discord", "社交", "语音", "qq"]),
-    ("游戏娱乐", ["steam", "paradox", "pardox", "htplatform", "红警", "尤里", "游戏",
-                 "game", "microvirt", "模拟器", "openvr", "steamvr", "steamtol",
-                 "pcstory", "租号", "zuhaowan", "桌面宠物", "doom", "p社", "钢铁雄心",
-                 "欧陆风云", "城市天际线", "手柄", "赛车", "pxn"]),
-    ("开发办公", ["vscode", "visual studio code", "idea", "intellij", "python", "node",
-                 "git", "docker", "studio", "office", "wps", "kingsoft", "金山",
-                 "xmind", "typora", "notion", "pdfgear", "notepad", "编辑器", "开发",
-                 "编程", "jdk", "数据库", "sdk", "大模型", "deepseek", "kimi", "wand",
-                 "harness", "ffmpeg", "macro", "宏", "按键精灵", "文档", "笔记"]),
-    ("系统工具", ["pcmanager", "联想", "lenovo", "电脑管家", "360", "autoruns", "hibit",
-                 "startup", "rogue", "opecomupter", "右键管家", "清理", "优化", "驱动",
-                 "driver", "备份", "压缩", "7-zip", "winrar", "截图", "输入法", "sogou",
-                 "搜狗", "flashcenter", "flash", "desktoplite", "vm", "虚拟机",
-                 "microsoft", "ultraiso", "系统", "安全", "杀毒", "火绒", "补丁", "运行库"]),
-    ("网络网盘", ["clash", "verge", "kwifi", "代理", "meshcentral", "远程", "局域网",
-                 "网络", "网盘", "quark", "ecloud", "夸克", "百度", "阿里云盘", "互传",
-                 "传输", "google", "tabbit", "浏览器", "chrome", "edge", "firefox",
-                 "vpn", "加速器"]),
-    ("安装包", ["_installers", "安装包", "installer", "setup"]),
-]
+
+_refresh_rule_tables()
 
 
 def categorize(dirname: str) -> str:
-    low = dirname.lower()
-    if low in DIR_CATEGORY:
-        return DIR_CATEGORY[low]
-    for key, cat in DIR_CATEGORY.items():
+    """按目录名归类（向后兼容：签名与旧版一致，内部改为走新规则层）。
+
+    顺序：folder_map 精确命中 -> folder_map 前缀/包含 -> keywords 兜底 -> 其他。
+    """
+    low = (dirname or "").lower()
+    fmap = _rules.folder_map()
+    if low in fmap:
+        return fmap[low]
+    for key, cat in fmap.items():
         if low.startswith(key) or key in low:
             return cat
-    for cat, kws in CATEGORY_KEYWORDS:
+    for cat, kws in _rules.keywords().items():
         for kw in kws:
-            if kw.lower() in low:
+            if str(kw).lower() in low:
                 return cat
     return "其他"
+
+
+def _categorize_entry(folder: str, dirname: str) -> str:
+    """三级优先分类：
+
+    1. 扫描根下第一层目录名（清洗序号前缀后）作分类：清洗后名字已是已知分类
+       则采用该分类；否则只要它不是盘符/通用目录名，也采用清洗后的目录名；
+    2. folder_map 显式映射；
+    3. keywords 兜底；最后落到「其他」。
+    """
+    if folder:
+        cleaned = _rules.clean_folder_name(folder)
+        if cleaned and folder.lower() not in _rules.generic_names():
+            if cleaned in _rules.categories():
+                return cleaned
+            return cleaned
+    return categorize(dirname)
 
 
 def beautify_name(dirname: str) -> str:
@@ -358,7 +318,9 @@ def scan_root(root: str, budget: dict | None = None, force: bool = False) -> lis
             "dir": dirpath,
             "exe": exe or "",
             "kind": kind,
-            "category": categorize(dirname),
+            "category": _categorize_entry(dirname, dirname),
+            "rel_dir": os.path.relpath(dirpath, root),
+            "folder": dirname,
             "icon": "",
             "enabled": True,
             "custom": False,

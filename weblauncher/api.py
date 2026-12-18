@@ -8,13 +8,16 @@ import threading
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 
 from . import auth, scanner
 from .config import (CONFIG_PATH, load_config, save_config,
                      get_scan_roots, normalize_roots, DEFAULT_PORT)
+from .contract import (AppCreateBody, AppPatchBody, AppsBody, DriveRootBody,
+                       ImportBatchBody, ImportOneBody, LaunchBody, LoginBody,
+                       PasswordBody, RescanBody, RootsBody)
+from .match import normalize_query, match_app as match_app_name
 
 logger = logging.getLogger("weblauncher.api")
 
@@ -46,50 +49,7 @@ def lan_guard(request: Request, response_or_none=None):
 
 router = APIRouter(dependencies=[])
 
-
-class LoginBody(BaseModel):
-    username: str
-    password: str
-
-
-class RescanBody(BaseModel):
-    roots: Optional[List[str]] = None
-    force: bool = True
-
-
-class RootsBody(BaseModel):
-    scan_roots: List[str]
-
-
-class AppsBody(BaseModel):
-    apps: List[dict]
-
-
-class PasswordBody(BaseModel):
-    old_password: str
-    new_password: str
-
-
-class DriveRootBody(BaseModel):
-    drive: str
-
-
-class LaunchBody(BaseModel):
-    app_id: str
-
-
-class ImportOneBody(BaseModel):
-    """单条导入：一个 EXE 的绝对路径。"""
-    exe: str
-    name: Optional[str] = None
-    category: Optional[str] = None
-
-
-class ImportBatchBody(BaseModel):
-    """批量导入：多行清单，每行 = EXE 绝对路径 或 目录；目录可选递归。"""
-    lines: str
-    recursive: bool = False
-    name_prefix: Optional[str] = None
+# 请求体模型统一放在 weblauncher/contract.py（接口宪法），此处不再重复定义。
 
 
 IMPORT_MAX_PER_DIR = 200      # 单个目录行递归时最多收录的 exe 数
@@ -161,7 +121,7 @@ def lan_ips() -> list[str]:
 
 # ---------------- 应用列表 / 扫描 ----------------
 @router.get("/api/apps")
-def api_apps(request: Request):
+def api_apps(request: Request, q: Optional[str] = Query(None, description="按名称过滤（同前端 matchApp 规则）")):
     lan_guard(request)
     cfg = _get_cfg()
     apps = cfg.get("apps", [])
@@ -171,8 +131,15 @@ def api_apps(request: Request):
         count = sum(1 for a in apps if os.path.normpath(a.get("root", "")) == os.path.normpath(root))
         per_root.append({"root": root, "exists": os.path.isdir(root), "count": count})
     new_drives = scanner.detect_new_roots(cfg)
+    total = len(apps)
+    matched = apps
+    if normalize_query(q):
+        matched = [a for a in apps if match_app_name(a, q)]
     return {
-        "apps": apps,
+        "apps": matched,
+        "total": total,
+        "count": len(matched),
+        "q": normalize_query(q),
         "scan_roots": roots,
         "per_root": per_root,
         "new_drives": new_drives,
@@ -180,6 +147,95 @@ def api_apps(request: Request):
         "category_emoji": scanner.CATEGORY_EMOJI,
         "category_gradient": scanner.CATEGORY_GRADIENT,
     }
+
+
+def _find_app(cfg: dict, app_id: str) -> Optional[dict]:
+    return next((a for a in cfg.get("apps", []) if a.get("id") == app_id), None)
+
+
+@router.get("/api/apps/{app_id}")
+def api_app_get(app_id: str, request: Request):
+    """单条查询。"""
+    lan_guard(request)
+    require_auth(request)
+    cfg = _get_cfg()
+    app = _find_app(cfg, app_id)
+    if not app:
+        raise HTTPException(404, "未找到该应用")
+    return app
+
+
+@router.post("/api/apps", status_code=201)
+def api_app_create(body: AppCreateBody, request: Request):
+    """新建单条（显式版 import-one）：exe 必须是已存在的 .exe 或包含主程序的目录。"""
+    lan_guard(request)
+    require_auth(request)
+    raw = _norm_user_path(body.exe)
+    if not raw:
+        raise HTTPException(400, "请填写 EXE 的绝对路径")
+    if os.path.isdir(raw):
+        exe, _k = scanner.pick_main_exe(raw, os.path.basename(raw) or raw,
+                                        {"max_depth": 3, "max_dirs": 300, "time": 3})
+        if not exe:
+            raise HTTPException(400, "该目录内没有识别出主程序，请直接填 exe 路径")
+    else:
+        exe = raw
+    if not exe.lower().endswith(".exe"):
+        raise HTTPException(400, "只支持 .exe 文件")
+    if not os.path.isfile(exe):
+        raise HTTPException(400, f"文件不存在：{exe}")
+    entry = _entry_from_exe(exe, (body.name or "").strip() or None, body.category)
+    if body.icon:
+        entry["icon"] = body.icon
+    entry["enabled"] = bool(body.enabled)
+    entry["pinned"] = bool(body.pinned)
+    res = _apply_import([entry], request)
+    if res["added_count"] == 0:
+        raise HTTPException(409, "该 EXE 已在列表中（可用 PATCH 修改对应条目）")
+    return {"ok": True, "app": res["added"][0], "count": res["total"]}
+
+
+@router.patch("/api/apps/{app_id}")
+def api_app_patch(app_id: str, body: AppPatchBody, request: Request):
+    """改单条：只允许 name / category / icon / enabled / pinned。"""
+    lan_guard(request)
+    require_auth(request)
+    patch = {k: v for k, v in body.dict(exclude_unset=True).items() if v is not None}
+    if not patch:
+        raise HTTPException(400, "没有要修改的字段")
+    if "category" in patch and patch["category"] not in scanner.CATEGORIES:
+        raise HTTPException(400, f"未知分类：{patch['category']}")
+    if "name" in patch:
+        patch["name"] = str(patch["name"]).strip()
+        if not patch["name"]:
+            raise HTTPException(400, "名称不能为空")
+    with cfg_lock:
+        cfg = _get_cfg()
+        app = _find_app(cfg, app_id)
+        if not app:
+            raise HTTPException(404, "未找到该应用")
+        app.update(patch)
+        save_config(cfg)
+    logger.info("修改应用 %s -> %s（来自 %s）", app_id, list(patch.keys()), client_ip(request))
+    return {"ok": True, "app": app}
+
+
+@router.delete("/api/apps/{app_id}")
+def api_app_delete(app_id: str, request: Request):
+    """删除单条：只从 config.json 移除，绝不删除磁盘文件。"""
+    lan_guard(request)
+    require_auth(request)
+    with cfg_lock:
+        cfg = _get_cfg()
+        apps = cfg.get("apps", [])
+        app = _find_app(cfg, app_id)
+        if not app:
+            raise HTTPException(404, "未找到该应用")
+        cfg["apps"] = [a for a in apps if a.get("id") != app_id]
+        save_config(cfg)
+    logger.info("从列表移除 %s（未触碰磁盘，来自 %s）", app_id, client_ip(request))
+    return {"ok": True, "removed": app_id, "deleted_files": False,
+            "message": "已从列表移除，磁盘文件未做任何改动"}
 
 
 @router.post("/api/rescan")

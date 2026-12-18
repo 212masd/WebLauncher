@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WebLauncher · 软件召唤阵</title>
-<link rel="stylesheet" href="/static/app.css?v=3">
+<link rel="stylesheet" href="/static/app.css?v=4">
 </head>
 <body>
 <div class="bg-orbs"><span></span><span></span><span></span></div>
@@ -31,7 +31,7 @@
     <h2 class="section-title">🧩 插件应用 <span class="hint">（apps/ 目录下的挂载应用）</span></h2>
     <div id="plugin-grid" class="grid plugin-grid"></div>
   </section>
-  <h2 id="app-title" class="section-title">📦 本机软件</h2>
+  <h2 id="app-title" class="section-title">📦 本机软件 <span id="count" class="count"></span></h2>
   <nav id="cat-bar" class="cat-bar"></nav>
   <section id="grid" class="grid"></section>
   <p id="empty" class="empty hidden">没有匹配的应用 —— 试试「⚙️ 管理 → 重新扫描」</p>
@@ -80,7 +80,29 @@
   </div>
 </aside>
 
+<!-- 条目编辑浮层（C：单条 CRUD 的 UI） -->
+<div id="wl-modal" class="wl-modal hidden">
+  <div class="wl-modal-card">
+    <div class="wl-modal-head">
+      <h3 id="wl-modal-title">编辑应用</h3>
+      <button id="wl-modal-close" class="btn ghost" title="关闭">✕</button>
+    </div>
+    <p id="wl-modal-sub" class="hint"></p>
+    <label class="hint">名称</label>
+    <input id="wl-edit-name" class="input" placeholder="显示名称">
+    <label class="hint">分类</label>
+    <select id="wl-edit-cat" class="input"></select>
+    <label class="hint"><input id="wl-edit-enabled" type="checkbox"> 在首页显示（取消勾选＝停用）</label>
+    <label class="hint"><input id="wl-edit-pinned" type="checkbox"> 置顶</label>
+    <p class="hint">⚠️「从列表移除」只改 config.json，不会删除磁盘上的任何文件。</p>
+    <div class="row">
+      <button id="wl-edit-save" class="btn primary">保存</button>
+      <button id="wl-edit-del" class="btn danger">从列表移除</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast hidden"></div>
-<script src="/static/app.js?v=3"></script>
+<script src="/static/app.js?v=4"></script>
 </body>
 </html>
