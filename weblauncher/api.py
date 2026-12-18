@@ -78,6 +78,24 @@ class LaunchBody(BaseModel):
     app_id: str
 
 
+class ImportOneBody(BaseModel):
+    """单条导入：一个 EXE 的绝对路径。"""
+    exe: str
+    name: Optional[str] = None
+    category: Optional[str] = None
+
+
+class ImportBatchBody(BaseModel):
+    """批量导入：多行清单，每行 = EXE 绝对路径 或 目录；目录可选递归。"""
+    lines: str
+    recursive: bool = False
+    name_prefix: Optional[str] = None
+
+
+IMPORT_MAX_PER_DIR = 200      # 单个目录行递归时最多收录的 exe 数
+IMPORT_MAX_LINES = 500        # 单次批量清单最多行数
+
+
 # ---------------- 登录 ----------------
 @router.post("/api/login")
 def api_login(body: LoginBody, request: Request, response: Response):
@@ -229,6 +247,159 @@ def api_add_drive(body: DriveRootBody, request: Request):
     return {"ok": True, "scan_roots": roots}
 
 
+# ---------------- 导入应用（单条 EXE / 批量清单 / 目录） ----------------
+def _norm_user_path(p: str) -> str:
+    p = (p or "").strip().strip('"').strip("'")
+    if not p:
+        return ""
+    p = os.path.expandvars(os.path.expanduser(p))
+    return os.path.normpath(p)
+
+
+def _entry_from_exe(exe: str, name: Optional[str] = None,
+                    category: Optional[str] = None) -> dict:
+    """把一个 EXE 绝对路径转成 apps 条目（与扫描器同构，custom=True 标记为用户导入）。"""
+    exe = _norm_user_path(exe)
+    d = os.path.dirname(exe)
+    stem = os.path.splitext(os.path.basename(exe))[0]
+    drive = os.path.splitdrive(d)[0] + "\\"
+    cat = category if category in scanner.CATEGORIES and category != "全部" else None
+    return {
+        "id": scanner.slugify(stem, 0),
+        "name": name or scanner.beautify_name(stem),
+        "root": drive if os.path.isdir(drive) else d,
+        "dir": d,
+        "exe": exe,
+        "kind": "exe",
+        "category": cat or scanner.categorize(os.path.basename(d) + " " + stem),
+        "icon": "",
+        "enabled": True,
+        "custom": True,
+    }
+
+
+def _scan_dir_exes(dirpath: str, limit: int) -> list[str]:
+    """递归收集目录内 exe（限深度 4、限条数、跳过噪音目录）。"""
+    out: list[str] = []
+    base_depth = dirpath.rstrip("\\/").count(os.sep)
+    for cur, dirs, files in os.walk(dirpath):
+        if len(out) >= limit:
+            break
+        if cur.count(os.sep) - base_depth >= 4:
+            dirs[:] = []
+        dirs[:] = [x for x in dirs
+                   if x.lower() not in scanner.SKIP_DIRS and not x.startswith("$")]
+        for f in files:
+            if len(out) >= limit:
+                break
+            if f.lower().endswith(".exe"):
+                out.append(os.path.join(cur, f))
+    return out
+
+
+def _collect_paths(paths: list[str], recursive: bool):
+    entries, skipped = [], []
+    for raw in paths:
+        p = _norm_user_path(raw)
+        if not p:
+            continue
+        if os.path.isdir(p):
+            if recursive:
+                found = _scan_dir_exes(p, IMPORT_MAX_PER_DIR)
+                if not found:
+                    skipped.append({"path": p, "reason": "目录内没有 exe"})
+                entries.extend(_entry_from_exe(f) for f in found)
+            else:
+                exe, _kind = scanner.pick_main_exe(
+                    p, os.path.basename(p) or p,
+                    {"max_depth": 3, "max_dirs": 300, "time": 3})
+                if exe:
+                    entries.append(_entry_from_exe(exe))
+                else:
+                    skipped.append({"path": p,
+                                    "reason": "目录内未识别出主程序（可勾选递归，或直接填 exe 路径）"})
+        elif os.path.isfile(p):
+            if p.lower().endswith(".exe"):
+                entries.append(_entry_from_exe(p))
+            else:
+                skipped.append({"path": p, "reason": "不是 .exe 文件"})
+        else:
+            skipped.append({"path": p, "reason": "路径不存在"})
+    return entries, skipped
+
+
+def _apply_import(entries: list[dict], request: Request) -> dict:
+    """按 exe 路径去重后写入 config.json，返回导入/重复明细。"""
+    with cfg_lock:
+        cfg = _get_cfg()
+        apps = cfg.get("apps", [])
+        seen = {os.path.normpath(a.get("exe", "")).lower()
+                for a in apps if a.get("exe")}
+        used_ids = {a.get("id") for a in apps}
+        added, duplicates = [], []
+        for e in entries:
+            key = e["exe"].lower()
+            if key in seen:
+                duplicates.append(e["exe"])
+                continue
+            e["id"] = scanner._uniq(e["id"], used_ids)
+            seen.add(key)
+            apps.append(e)
+            added.append(e)
+        if added:
+            cfg["apps"] = apps
+            save_config(cfg)
+        total = len(apps)
+    logger.info("导入应用：新增 %s 条，重复 %s 条（来自 %s）",
+                len(added), len(duplicates), client_ip(request))
+    return {"ok": True,
+            "added": [{"id": a["id"], "name": a["name"], "exe": a["exe"],
+                       "category": a["category"]} for a in added],
+            "added_count": len(added),
+            "duplicates": duplicates,
+            "duplicate_count": len(duplicates),
+            "total": total}
+
+
+@router.post("/api/import-one")
+def api_import_one(body: ImportOneBody, request: Request):
+    """单条导入：粘贴一个 EXE 的绝对路径。"""
+    lan_guard(request)
+    require_auth(request)
+    exe = _norm_user_path(body.exe)
+    if not exe:
+        raise HTTPException(400, "请填写 EXE 的绝对路径")
+    if not exe.lower().endswith(".exe"):
+        raise HTTPException(400, "只支持 .exe 文件（文件夹请走批量导入或扫描目录）")
+    if not os.path.isfile(exe):
+        raise HTTPException(400, f"文件不存在：{exe}")
+    res = _apply_import([_entry_from_exe(exe, body.name, body.category)], request)
+    if res["added_count"] == 0:
+        raise HTTPException(409, "该 EXE 已在列表中，无需重复导入")
+    return res
+
+
+@router.post("/api/import-batch")
+def api_import_batch(body: ImportBatchBody, request: Request):
+    """批量导入：多行清单（每行一个 EXE 绝对路径或目录），可选递归。"""
+    lan_guard(request)
+    require_auth(request)
+    lines = [ln.strip() for ln in (body.lines or "").replace("\r", "").split("\n")]
+    paths = [ln for ln in lines if ln and not ln.startswith("#")]
+    if not paths:
+        raise HTTPException(400, "清单为空：每行填一个 EXE 绝对路径或目录")
+    if len(paths) > IMPORT_MAX_LINES:
+        raise HTTPException(400, f"单次最多 {IMPORT_MAX_LINES} 行，请分批导入")
+    entries, skipped = _collect_paths(paths, body.recursive)
+    if body.name_prefix:
+        for e in entries:
+            e["name"] = f"{body.name_prefix} {e['name']}"
+    res = _apply_import(entries, request)
+    res["skipped"] = skipped
+    res["scanned_paths"] = len(paths)
+    return res
+
+
 # ---------------- 启动 / 打开文件夹 ----------------
 @router.post("/api/launch")
 def api_launch(body: LaunchBody, request: Request):
@@ -265,9 +436,9 @@ def _launch_app(app: dict, cfg: dict, ip: str):
         return _open_folder(app, cfg, ip)
     if not os.path.isfile(exe):
         return False, "主程序文件不存在（可能已被移动或删除）"
-    if not scanner.is_inside_any(exe, roots):
+    if not scanner.is_inside_any(exe, roots) and not app.get("custom"):
         logger.warning("拒绝启动越界路径：%s (来自 %s)", exe, ip)
-        return False, "安全拦截：程序路径不在允许的扫描目录内"
+        return False, "安全拦截：程序路径不在允许的扫描目录内（用户导入的条目除外）"
     try:
         flags = 0
         if os.name == "nt":
@@ -286,8 +457,8 @@ def _open_folder(app: dict, cfg: dict, ip: str):
     d = app.get("dir") or ""
     if not d or not os.path.isdir(d):
         return False, "文件夹不存在"
-    if not scanner.is_inside_any(d, get_scan_roots(cfg)):
-        return False, "安全拦截：目录不在允许范围内"
+    if not scanner.is_inside_any(d, get_scan_roots(cfg)) and not app.get("custom"):
+        return False, "安全拦截：目录不在允许范围内（用户导入的条目除外）"
     try:
         if os.name == "nt":
             os.startfile(d)  # noqa

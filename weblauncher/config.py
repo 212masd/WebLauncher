@@ -3,12 +3,15 @@ from __future__ import annotations
 """WebLauncher · 配置管理（原子读写 + 兼容旧版字段）"""
 import json
 import hashlib
+import os
 import secrets
 import threading
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-CONFIG_PATH = BASE_DIR / "config.json"
+# 便携性：配置文件始终跟随项目目录（用相对定位，整个目录可搬走）；
+# 另可用环境变量 WELLAUNCHER_CONFIG 指向别处（自动化测试 / 多实例用）。
+CONFIG_PATH = Path(os.environ.get("WELLAUNCHER_CONFIG") or (BASE_DIR / "config.json"))
 
 DEFAULT_PORT = 8765
 DEFAULT_USERNAME = "admin"
@@ -40,8 +43,9 @@ def default_config() -> dict:
         "host": "0.0.0.0",
         "port": DEFAULT_PORT,
         # 兼容旧字段；新逻辑以 scan_roots 为准
-        "scan_root": r"D:\EXE",
-        "scan_roots": [r"D:\EXE"],
+        # 便携性：默认扫描根=项目自身目录，不写死某个盘符
+        "scan_root": str(BASE_DIR),
+        "scan_roots": [str(BASE_DIR)],
         "lan_only": True,
         "username": DEFAULT_USERNAME,
         "password_salt": salt,
@@ -80,7 +84,7 @@ def get_scan_roots(cfg: dict) -> list[str]:
     roots = normalize_roots(cfg.get("scan_roots"))
     if not roots:
         roots = normalize_roots([cfg.get("scan_root")])
-    return roots or [r"D:\EXE"]
+    return roots or [str(BASE_DIR)]
 
 
 def normalize_roots(roots) -> list[str]:

@@ -42,6 +42,14 @@ WATCH_INTERVAL = 30          # 后台线程轮询周期（秒）
 MIN_INTERVAL = 30            # 单条规则最小检查间隔
 MAX_EVENTS = 500            # 事件库保留上限
 
+META = {
+    "title": "目录监视 · 阈值告警",
+    "description": "监视目录体积/文件数，达阈值只告警并生成清单报告，绝不启动 BAT 或常驻子进程",
+    "version": "1.0.0",
+    "group": "toolbox",
+    "icon": "👁️",
+}
+
 _ALLOWED_MODES = ("above", "below")
 _ALLOWED_ACTIONS = ("alert", "report")
 

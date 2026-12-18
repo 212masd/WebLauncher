@@ -6,7 +6,7 @@ import threading
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from . import auth, plugins
 from .api import router as api_router
@@ -54,9 +54,11 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(404)
     async def not_found(request: Request, exc):
+        # /api、/apps 走 JSON 404（不能在 handler 里再 raise，否则会被包成 500）
         if request.url.path.startswith(("/api", "/apps")):
-            raise HTTPException(404)
-        return FileResponse(FRONTEND_DIR / "404.html")
+            return JSONResponse({"detail": "Not Found", "path": request.url.path},
+                                status_code=404)
+        return FileResponse(FRONTEND_DIR / "404.html", status_code=404)
 
     return app
 

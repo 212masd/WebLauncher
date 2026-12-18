@@ -193,6 +193,30 @@ $("#btn-add-root").onclick = async () => {
   await api("/api/scan-roots", { scan_roots: [...data.scan_roots, v] });
   $("#new-root").value = ""; toast("已添加，请点「重新扫描」"); await load(); await openDrawer();
 };
+$("#btn-import-one").onclick = async () => {
+  const v = $("#import-exe").value.trim();
+  if (!v) return toast("先粘贴一个 EXE 的绝对路径");
+  try {
+    const r = await api("/api/import-one", { exe: v });
+    toast(`✅ 已导入「${r.added[0].name}」`);
+    $("#import-exe").value = "";
+    await load(); await openDrawer();
+  } catch (e) { toast("❌ " + e.message); }
+};
+$("#btn-import-batch").onclick = async () => {
+  const v = $("#import-lines").value.trim();
+  if (!v) return toast("清单是空的：每行填一个 EXE 路径或目录");
+  toast("⏳ 正在读取清单…");
+  try {
+    const r = await api("/api/import-batch", {
+      lines: v, recursive: $("#import-recursive").checked,
+    });
+    const sk = (r.skipped || []).length;
+    toast(`✅ 新增 ${r.added_count} 条，重复 ${r.duplicate_count} 条${sk ? `，跳过 ${sk} 条` : ""}`);
+    if (sk) console.warn("跳过的行：", r.skipped);
+    await load(); await openDrawer();
+  } catch (e) { toast("❌ " + e.message); }
+};
 $("#btn-reload-plugins").onclick = async () => {
   const r = await api("/apps/reload", {});
   toast(`♻️ 已重新加载插件（${r.count} 个）`); await openDrawer();

@@ -53,6 +53,17 @@
     <div id="new-drives" class="new-drives"></div>
     <button id="btn-rescan" class="btn primary wide">🔄 重新扫描（增量、带预算）</button>
 
+    <h3>导入应用（单条 EXE / 批量）</h3>
+    <p class="hint">单条：粘贴一个 EXE 的绝对路径。批量：每行一个 EXE 绝对路径或目录（目录默认只识别主程序；勾选递归则收录子目录内全部 exe，单目录最多 200 条）。</p>
+    <div class="row">
+      <input id="import-exe" class="input" placeholder="D:\Tools\App\App.exe">
+      <button id="btn-import-one" class="btn primary">导入</button>
+    </div>
+    <textarea id="import-lines" class="input" rows="5"
+      placeholder="每行一个路径（# 开头为注释）&#10;D:\Tools\A\A.exe&#10;D:\Games\B"></textarea>
+    <label class="hint"><input id="import-recursive" type="checkbox"> 目录行递归查找 exe</label>
+    <button id="btn-import-batch" class="btn primary wide">📥 批量导入</button>
+
     <h3>插件</h3>
     <ul id="plugin-list" class="roots-list"></ul>
     <button id="btn-reload-plugins" class="btn ghost wide">♻️ 重新加载插件</button>

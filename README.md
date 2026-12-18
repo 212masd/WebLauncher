@@ -153,3 +153,33 @@ stop_server.bat             # 停止服务
 - 与本次一起完成的**端口收编**：托管插件的老应用子进程被强制只绑 `127.0.0.1`
 
 详细说明见 [工具箱说明.md](工具箱说明.md)。
+
+---
+
+## 📥 v2.2 · 应用导入 + 路由兜底 + 便携化（2026-12-18）
+
+### 应用的两种导入方式
+
+| 方式 | 入口 | 说明 |
+|---|---|---|
+| 单条 | `POST /api/import-one` `{exe, name?, category?}` | 粘贴一个 **EXE 绝对路径**即可入库；非 `.exe`→400、不存在→400、已存在→409 |
+| 批量 | `POST /api/import-batch` `{lines, recursive?, name_prefix?}` | **多行清单**，每行一个 EXE 绝对路径或目录；`#` 开头为注释；≤500 行；目录默认只识别主程序，`recursive=true` 递归收录（单目录 ≤200） |
+| 目录扫描 | `POST /api/scan-roots` + `POST /api/rescan` | 批量发现：把目录加入扫描根后增量重扫，带深度/目录数/时间预算 |
+
+网页里的位置：**⚙️ 管理 → 导入应用（单条 EXE / 批量）**。导入的条目 `custom=true`，
+不受重扫覆盖，且启动时不会被"必须位于扫描根内"的越界拦截挡住（自动扫描的条目仍严格受限）。
+
+### 其他改进
+
+- **404 兜底修正**：`/api/*`、`/apps/*` 的未知路径统一返回 JSON 404（此前在异常处理器里二次 `raise` 会导致 500 + 刷栈）
+- **配置更便携**：`CONFIG_PATH` 相对项目根定位，可用环境变量 `WELLAUNCHER_CONFIG` 覆盖；新装默认扫描根改为**项目自身目录**，不写死盘符
+- **新增宿主层自检** `tools/e2e_launcher.py`：登录 401/200、导入全分支、`/api/apps`、`/api/rescan`、404 兜底、12 插件落地页、`run_guarded` 改写表；使用 `%TEMP%` 配置副本，**绝不写你的 config.json**
+
+```bash
+# 三套自检（全部用临时端口，不占用 8765，可反复跑）
+.venv\Scripts\python.exe tools\selfcheck_plugins.py 8899   # 12 插件 74 项
+.venv\Scripts\python.exe tools\e2e_toolbox.py    8898      # 工具箱业务流 23 项
+.venv\Scripts\python.exe tools\e2e_launcher.py   8897      # 宿主层 27 项
+```
+
+实测结果、端口前后对比与遗留风险见 [重构与测试报告.md](重构与测试报告.md)。
