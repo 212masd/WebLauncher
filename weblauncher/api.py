@@ -203,8 +203,11 @@ def api_app_patch(app_id: str, body: AppPatchBody, request: Request):
     patch = {k: v for k, v in body.dict(exclude_unset=True).items() if v is not None}
     if not patch:
         raise HTTPException(400, "没有要修改的字段")
-    if "category" in patch and patch["category"] not in scanner.CATEGORIES:
-        raise HTTPException(400, f"未知分类：{patch['category']}")
+    if "category" in patch:
+        known = set(scanner.CATEGORIES)
+        known.update(a.get("category") for a in _get_cfg().get("apps", []) if a.get("category"))
+        if patch["category"] not in known:
+            raise HTTPException(400, f"未知分类：{patch['category']}")
     if "name" in patch:
         patch["name"] = str(patch["name"]).strip()
         if not patch["name"]:

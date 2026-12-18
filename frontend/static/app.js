@@ -148,7 +148,12 @@ async function openFolder(a) {
 /* ---------- 数据加载 ---------- */
 async function load() {
   const data = await api("/api/apps");
-  state.apps = data.apps; state.cats = data.categories;
+  state.apps = data.apps;
+  // 分类芯片 = 规则 JSON 里的分类表 ∪ 条目里实际用到的分类（按安装目录分类后可能出现新标签）
+  state.cats = (data.categories || []).slice();
+  (data.apps || []).forEach(a => {
+    if (a.category && state.cats.indexOf(a.category) < 0) state.cats.push(a.category);
+  });
   state.emoji = data.category_emoji; state.gradient = data.category_gradient;
   render();
   const nd = data.new_drives || [];
