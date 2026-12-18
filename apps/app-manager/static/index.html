@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>应用管家 · Vue 3 + SQLite</title>
+<script src="vendor/vue.global.prod.js"></script>
+<style>
+  :root {
+    --bg1:#0b1020; --bg2:#131a33; --card:rgba(255,255,255,.06);
+    --bd:rgba(255,255,255,.10); --tx:#e8ecf5; --mu:#9aa3c0;
+    --grad:linear-gradient(135deg,#6366f1,#22d3ee);
+    --warn:#fbbf24; --danger:#f87171; --ok:#34d399;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;color:var(--tx);font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+       background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:22px}
+  [v-cloak]{display:none}
+  .wrap{max-width:1440px;margin:0 auto}
+  header.head{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+  header.head .logo{font-size:28px}
+  header.head h1{font-size:22px}
+  header.head p{color:var(--mu);font-size:12px;margin-top:4px}
+  .spacer{flex:1}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;cursor:pointer}
+  .stat:hover{border-color:#6366f1}
+  .stat .k{color:var(--mu);font-size:11px}
+  .stat .v{font-size:20px;font-weight:700;margin-top:4px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+  input,select,textarea{background:rgba(0,0,0,.25);color:var(--tx);border:1px solid var(--bd);
+    border-radius:10px;padding:8px 10px;font-size:13px;font-family:inherit;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:#6366f1}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:12px;font-family:inherit;border-radius:10px;
+       padding:9px 12px;transition:opacity .15s,transform .1s;white-space:nowrap}
+  .btn:active{transform:scale(.96)}
+  .btn.primary{background:var(--grad)}
+  .btn.ghost{background:rgba(255,255,255,.08);border:1px solid var(--bd)}
+  .btn.warn{background:rgba(251,191,36,.18);color:var(--warn);border:1px solid rgba(251,191,36,.3)}
+  .btn.danger{background:rgba(248,113,113,.16);color:var(--danger);border:1px solid rgba(248,113,113,.3)}
+  .btn.mini{padding:5px 8px;font-size:11px;border-radius:8px}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+  .app{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;position:relative}
+  .app.pinned{border-color:rgba(251,191,36,.55)}
+  .app.disabled{opacity:.55}
+  .app .top{display:flex;align-items:center;gap:10px}
+  .app .ico{font-size:26px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.07);border-radius:10px}
+  .app .nm{font-size:14px;font-weight:600;word-break:break-all;flex:1}
+  .app .meta{color:var(--mu);font-size:11px;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+  .app .tags{display:flex;gap:5px;flex-wrap:wrap;margin:9px 0}
+  .tag{background:rgba(99,102,241,.18);border-radius:999px;padding:3px 8px;font-size:10px;color:#c7d2fe}
+  .stars{color:var(--warn);font-size:12px;letter-spacing:1px}
+  .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .badge{position:absolute;top:10px;right:10px;font-size:10px;color:var(--mu)}
+  .pager{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;flex-wrap:wrap}
+  .empty{text-align:center;color:var(--mu);padding:48px 0;font-size:13px}
+  .mask{position:fixed;inset:0;background:rgba(6,10,22,.7);display:flex;align-items:center;
+    justify-content:center;z-index:60;padding:16px}
+  .modal{background:#151d38;border:1px solid var(--bd);border-radius:16px;padding:20px;
+    width:min(720px,96vw);max-height:90vh;overflow-y:auto}
+  .modal h2{font-size:16px;margin-bottom:14px}
+  .form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .form .full{grid-column:1/-1}
+  .form label{display:block;color:var(--mu);font-size:11px;margin-bottom:4px}
+  .form input,.form select,.form textarea{width:100%}
+  .form textarea{min-height:60px;resize:vertical}
+  .modal .foot{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#131a33;
+    border:1px solid var(--bd);padding:10px 16px;border-radius:12px;font-size:12px;z-index:99;
+    opacity:0;pointer-events:none;transition:opacity .2s;max-width:80vw}
+  .toast.show{opacity:1}
+  .toast.err{border-color:var(--danger);color:#fca5a5}
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;word-break:break-all}
+  th{color:var(--mu)}
+  .rowlist{max-height:52vh;overflow:auto}
+</style>
+</head>
+<body>
+<div id="app" v-cloak>
+<div class="wrap">
+  <header class="head">
+    <div class="logo">🗂️</div>
+    <div><h1>应用管家</h1>
+      <p>SQLite 驱动 · Vue 3 响应式界面 · 增删改查 / 回收站 / 标签评分 / 使用统计 · 不再直接写 config.json</p></div>
+    <div class="spacer"></div>
+    <button class="btn ghost" @click="loadAll">🔄 刷新</button>
+    <button class="btn warn" @click="doMigrate">📥 从 config.json 迁移</button>
+    <button class="btn ghost" @click="openImport">📤 批量导入</button>
+    <button class="btn primary" @click="openCreate">➕ 新建应用</button>
+  </header>
+
+  <div class="stats">
+    <div class="stat" @click="quick('', 'all')"><div class="k">全部应用</div><div class="v">{{ st.total || 0 }}</div></div>
+    <div class="stat" @click="quick('enabled', '1')"><div class="k">已启用</div><div class="v">{{ st.enabled || 0 }}</div></div>
+    <div class="stat" @click="quick('pinned', '1')"><div class="k">收藏</div><div class="v">{{ st.pinned || 0 }}</div></div>
+    <div class="stat"><div class="k">累计启动</div><div class="v">{{ st.launches || 0 }}</div></div>
+    <div class="stat" @click="showTrashPanel"><div class="k">回收站</div><div class="v">{{ st.trash || 0 }}</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="toolbar">
+      <input v-model="filters.q" @keyup.enter="loadApps" placeholder="🔍 搜索名称 / 路径 / 备注" style="width:260px">
+      <select v-model="filters.category" @change="loadApps"><option value="">全部分类</option>
+        <option v-for="c in categories" :key="c.category" :value="c.category">{{ c.category }} ({{ c.n }})</option></select>
+      <select v-model="filters.kind" @change="loadApps"><option value="">全部类型</option>
+        <option value="exe">exe</option><option value="folder">folder</option></select>
+      <select v-model="filters.tag" @change="loadApps"><option value="">全部标签</option>
+        <option v-for="t in allTags" :key="t" :value="t">{{ t }}</option></select>
+      <select v-model="filters.enabled" @change="loadApps"><option value="">启用状态</option>
+        <option value="1">已启用</option><option value="0">已停用</option></select>
+      <select v-model="filters.sort" @change="loadApps"><option value="updated_at">最近更新</option>
+        <option value="name">名称</option><option value="category">分类</option>
+        <option value="play_count">启动次数</option><option value="rating">评分</option></select>
+      <select v-model="filters.order" @change="loadApps"><option value="desc">倒序</option><option value="asc">正序</option></select>
+      <button class="btn primary" @click="loadApps">筛选</button>
+      <button class="btn ghost" @click="resetFilters">重置</button>
+      <div class="spacer"></div>
+      <button class="btn ghost mini" @click="showAudit=true;loadAudit()">📜 审计</button>
+      <a class="btn ghost mini" :href="'api/export?fmt=csv'" style="text-decoration:none">⬇ CSV</a>
+    </div>
+  </div>
+
+  <div v-if="loading" class="empty">加载中…</div>
+  <div v-else-if="!list.length" class="card empty">没有符合条件的应用，换个筛选试试？</div>
+  <div v-else class="grid">
+    <div class="app" v-for="a in list" :key="a.id" :class="{pinned:a.pinned,disabled:!a.enabled}">
+      <span class="badge">#{{ a.category }}</span>
+      <div class="top"><div class="ico">{{ a.icon || '🎮' }}</div>
+        <div class="nm">{{ a.name }} <span v-if="a.pinned" title="收藏">⭐</span></div></div>
+      <div class="meta"><span>{{ a.kind }}</span><span>▶ {{ a.play_count }} 次</span>
+        <span v-if="a.last_launched">{{ a.last_launched }}</span></div>
+      <div class="tags"><span class="tag" v-for="t in a.tags" :key="t">{{ t }}</span></div>
+      <div class="meta"><span class="stars">{{ '★'.repeat(a.rating) }}{{ '☆'.repeat(5-a.rating) }}</span>
+        <span>{{ a.id }}</span></div>
+      <div class="actions">
+        <button class="btn primary mini" @click="launch(a)">🚀 启动</button>
+        <button class="btn ghost mini" @click="toggle(a,'pinned')">{{ a.pinned?'取消收藏':'⭐收藏' }}</button>
+        <button class="btn ghost mini" @click="toggle(a,'enabled')">{{ a.enabled?'停用':'启用' }}</button>
+        <button class="btn ghost mini" @click="rate(a)">评分</button>
+        <button class="btn ghost mini" @click="openEdit(a)">✏️ 编辑</button>
+        <button class="btn danger mini" @click="remove(a)">🗑 删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pager" v-if="totalPages>1">
+    <button class="btn ghost mini" :disabled="page<=1" @click="go(page-1)">上一页</button>
+    <span>第 {{ page }} / {{ totalPages }} 页 · 共 {{ total }} 条</span>
+    <button class="btn ghost mini" :disabled="page>=totalPages" @click="go(page+1)">下一页</button>
+  </div>
+</div>
+
+<!-- 编辑弹窗 -->
+<div class="mask" v-if="showEdit" @click.self="showEdit=false">
+  <div class="modal">
+    <h2>{{ editing.id ? '编辑应用' : '新建应用' }}</h2>
+    <div class="form">
+      <div class="full"><label>名称 *</label><input v-model="form.name"></div>
+      <div><label>ID（留空自动生成）</label><input v-model="form.id" :disabled="!!editing.id"></div>
+      <div><label>分类</label><input v-model="form.category" list="catlist">
+        <datalist id="catlist"><option v-for="c in categories" :value="c.category"></option></datalist></div>
+      <div><label>类型</label><select v-model="form.kind"><option>exe</option><option>folder</option></select></div>
+      <div><label>图标（emoji）</label><input v-model="form.icon"></div>
+      <div><label>评分 0-5</label><input type="number" min="0" max="5" v-model.number="form.rating"></div>
+      <div class="full"><label>主程序路径 exe</label><input v-model="form.exe"></div>
+      <div class="full"><label>所在目录 dir</label><input v-model="form.dir"></div>
+      <div class="full"><label>标签（逗号分隔）</label><input v-model="form.tags"></div>
+      <div class="full"><label>备注</label><textarea v-model="form.notes"></textarea></div>
+    </div>
+    <div class="foot">
+      <button class="btn ghost" @click="showEdit=false">取消</button>
+      <button class="btn primary" @click="save">{{ editing.id?'保存':'创建' }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- 回收站 -->
+<div class="mask" v-if="showTrash" @click.self="showTrash=false">
+  <div class="modal"><h2>🗑 回收站</h2>
+    <div class="rowlist"><table><thead><tr><th>名称</th><th>分类</th><th>操作</th></tr></thead>
+      <tbody><tr v-for="a in trashItems" :key="a.id"><td>{{ a.name }}</td><td>{{ a.category }}</td>
+        <td><button class="btn ghost mini" @click="restore(a)">恢复</button>
+            <button class="btn danger mini" @click="purge(a)">彻底删除</button></td></tr></tbody></table>
+      <div v-if="!trashItems.length" class="empty">回收站是空的</div></div>
+    <div class="foot"><button class="btn ghost" @click="showTrash=false">关闭</button></div>
+  </div>
+</div>
+
+<!-- 审计 -->
+<div class="mask" v-if="showAudit" @click.self="showAudit=false">
+  <div class="modal"><h2>📜 操作审计</h2>
+    <div class="rowlist"><table><thead><tr><th>时间</th><th>动作</th><th>应用 ID</th><th>详情</th></tr></thead>
+      <tbody><tr v-for="(x,i) in auditRows" :key="i"><td>{{ x.ts }}</td><td>{{ x.action }}</td>
+        <td>{{ x.app_id }}</td><td>{{ x.detail }}</td></tr></tbody></table>
+      <div v-if="!auditRows.length" class="empty">暂无审计记录</div></div>
+    <div class="foot"><button class="btn ghost" @click="showAudit=false">关闭</button></div>
+  </div>
+</div>
+
+<!-- 批量导入 -->
+<div class="mask" v-if="showImport" @click.self="showImport=false">
+  <div class="modal"><h2>📤 批量导入（JSON 数组）</h2>
+    <textarea v-model="importText" style="width:100%;min-height:220px;background:rgba(0,0,0,.25);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:10px;font-family:monospace;font-size:12px"
+      placeholder='[{"name":"游戏A","category":"游戏娱乐","exe":"D:\\ Games\\a.exe"}]'></textarea>
+    <div class="foot"><button class="btn ghost" @click="showImport=false">取消</button>
+      <button class="btn primary" @click="doImport">导入</button></div>
+  </div>
+</div>
+
+<div class="toast" :class="{show:toast.show,err:toast.err}">{{ toast.msg }}</div>
+</div>
+
+<script>
+const { createApp } = Vue;
+createApp({
+  data() {
+    return {
+      list: [], total: 0, page: 1, page_size: 24, totalPages: 1,
+      st: {}, categories: [], allTags: [], trashItems: [], auditRows: [],
+      filters: { q:'', category:'', kind:'', tag:'', enabled:'', pinned:'', sort:'updated_at', order:'desc' },
+      loading: false, showEdit:false, showTrash:false, showAudit:false, showImport:false,
+      editing: {}, form: {}, importText:'',
+      toast: { show:false, err:false, msg:'' }
+    }
+  },
+  methods: {
+    async api(path, body, method) {
+      const o = { method: method || (body ? 'POST' : 'GET'), headers:{} };
+      if (body) { o.headers['Content-Type']='application/json'; o.body=JSON.stringify(body); }
+      const res = await fetch('api/' + path, o);
+      const d = await res.json().catch(()=>({}));
+      if (!res.ok) throw new Error(d.detail || ('HTTP '+res.status));
+      return d;
+    },
+    tip(msg, err) {
+      this.toast = { show:true, err:!!err, msg:String(msg) };
+      setTimeout(()=>{ this.toast.show=false; }, 3000);
+    },
+    async loadApps() {
+      this.loading = true;
+      try {
+        const qs = new URLSearchParams({ ...this.filters, page:this.page, page_size:this.page_size });
+        const d = await this.api('apps?' + qs.toString());
+        this.list = d.items; this.total = d.total; this.totalPages = d.pages || 1;
+        const tags = new Set();
+        d.items.forEach(a => (a.tags||[]).forEach(t => tags.add(t)));
+        this.allTags = Array.from(tags);
+      } catch(e) { this.tip(e.message, true); }
+      finally { this.loading = false; }
+    },
+    async loadAll() {
+      try {
+        this.st = await this.api('stats');
+        this.categories = this.st.categories || [];
+        await this.loadApps();
+      } catch(e) { this.tip(e.message, true); }
+    },
+    go(p) { this.page = p; this.loadApps(); },
+    resetFilters() {
+      this.filters = { q:'', category:'', kind:'', tag:'', enabled:'', pinned:'', sort:'updated_at', order:'desc' };
+      this.page = 1; this.loadApps();
+    },
+    quick(key, val) {
+      this.resetFilters();
+      this.filters[key] = val;
+      this.page = 1;
+      this.loadApps();
+    },
+    openCreate() {
+      this.editing = {};
+      this.form = { name:'', id:'', category:'游戏娱乐', kind:'exe', icon:'🎮', rating:0,
+                    exe:'', dir:'', tags:'', notes:'' };
+      this.showEdit = true;
+    },
+    openEdit(a) {
+      this.editing = { id:a.id };
+      this.form = { name:a.name, id:a.id, category:a.category, kind:a.kind, icon:a.icon,
+                    rating:a.rating, exe:a.exe, dir:a.dir, tags:(a.tags||[]).join(', '), notes:a.notes };
+      this.showEdit = true;
+    },
+    async save() {
+      if (!this.form.name || !this.form.name.trim()) { this.tip('名称不能为空', true); return; }
+      const payload = { ...this.form, tags:this.form.tags };
+      delete payload.id;
+      try {
+        if (this.editing.id) await this.api('apps/'+encodeURIComponent(this.editing.id), payload, 'PATCH');
+        else await this.api('apps', payload, 'POST');
+        this.showEdit = false; this.tip('保存成功'); await this.loadAll();
+      } catch(e) { this.tip(e.message, true); }
+    },
+    async remove(a) {
+      if (!confirm('把「'+a.name+'」移入回收站？可以随时恢复。')) return;
+      try { await this.api('apps/'+encodeURIComponent(a.id), null, 'DELETE');
+            this.tip('已移入回收站'); await this.loadAll(); }
+      catch(e) { this.tip(e.message, true); }
+    },
+    async toggle(a, field) {
+      try { await this.api('apps/'+encodeURIComponent(a.id)+'/toggle', {field}, 'POST');
+            await this.loadAll(); }
+      catch(e) { this.tip(e.message, true); }
+    },
+    async rate(a) {
+      const v = prompt('给「'+a.name+'」评分（0-5）', a.rating);
+      if (v === null) return;
+      try { await this.api('apps/'+encodeURIComponent(a.id)+'/rate', {rating:Number(v)}, 'POST');
+            this.tip('评分已保存'); await this.loadApps(); }
+      catch(e) { this.tip(e.message, true); }
+    },
+    async launch(a) {
+      try { const r = await this.api('apps/'+encodeURIComponent(a.id)+'/launch', {}, 'POST');
+            this.tip(r.message); await this.loadApps(); }
+      catch(e) { this.tip(e.message, true); }
+    },
+    async showTrashPanel() { await this.loadTrash(); this.showTrash = true; },
+    async loadTrash() {
+      try { const d = await this.api('trash'); this.trashItems = d.items; }
+      catch(e) { this.tip(e.message, true); }
+    },
+    async restore(a) {
+      try { await this.api('apps/'+encodeURIComponent(a.id)+'/restore', {}, 'POST');
+            this.tip('已恢复'); await this.loadTrash(); await this.loadAll(); }
+      catch(e) { this.tip(e.message, true); }
+    },
+    async purge(a) {
+      if (!confirm('彻底删除「'+a.name+'」？此操作不可恢复。')) return;
+      try { await this.api('apps/'+encodeURIComponent(a.id)+'/purge', null, 'DELETE');
+            this.tip('已彻底删除'); await this.loadTrash(); await this.loadAll(); }
+      catch(e) { this.tip(e.message, true); }
+    },
+    async doMigrate() {
+      if (!confirm('从 config.json 迁移应用条目到 SQLite？已有 ID 会跳过，不会覆盖。')) return;
+      try { const r = await this.api('migrate', {}, 'POST');
+            this.tip('迁移完成：新增 '+r.added+'，跳过 '+r.skipped); await this.loadAll(); }
+      catch(e) { this.tip(e.message, true); }
+    },
+    openImport() { this.importText=''; this.showImport=true; },
+    async doImport() {
+      let items;
+      try { items = JSON.parse(this.importText); }
+      catch(e) { this.tip('JSON 解析失败：'+e.message, true); return; }
+      try { const r = await this.api('import', {apps:items}, 'POST');
+            this.tip('导入完成：成功 '+r.added+'，跳过 '+r.skipped+'，失败 '+r.failed);
+            this.showImport=false; await this.loadAll(); }
+      catch(e) { this.tip(e.message, true); }
+    },
+    async loadAudit() {
+      try { const d = await this.api('audit?limit=100');
+            this.auditRows = d.records.map(x => ({...x, detail:x.detail||''})); }
+      catch(e) { this.tip(e.message, true); }
+    }
+  },
+  watch: {
+    showTrash(v) { if (v) this.loadTrash(); },
+    showAudit(v) { if (v) this.loadAudit(); }
+  },
+  mounted() { this.loadAll(); }
+}).mount('#app');
+</script>
+</body>
+</html>

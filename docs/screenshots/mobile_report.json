@@ -1,0 +1,380 @@
+{
+  "se": {
+    "home": {
+      "viewport": 375,
+      "scrollWidth": 375,
+      "overflowX": false,
+      "overCount": 29,
+      "overSample": [
+        {
+          "tag": "A",
+          "cls": "brand-link",
+          "l": -250,
+          "r": 0,
+          "w": 250
+        },
+        {
+          "tag": "SPAN",
+          "cls": "brand-text font-weight-light",
+          "l": -242,
+          "r": -94,
+          "w": 148
+        },
+        {
+          "tag": "DIV",
+          "cls": "sidebar",
+          "l": -250,
+          "r": 0,
+          "w": 250
+        },
+        {
+          "tag": "DIV",
+          "cls": "user-panel mt-3 pb-3 mb-3 d-flex",
+          "l": -242,
+          "r": -8,
+          "w": 234
+        },
+        {
+          "tag": "DIV",
+          "cls": "info",
+          "l": -242,
+          "r": -115,
+          "w": 127
+        },
+        {
+          "tag": "A",
+          "cls": "d-block",
+          "l": -232,
+          "r": -120,
+          "w": 112
+        }
+      ],
+      "smallTargets": 2,
+      "smallSample": [
+        {
+          "tag": "BUTTON",
+          "txt": "",
+          "h": 31
+        },
+        {
+          "tag": "A",
+          "txt": "局域网启动中心",
+          "h": 24
+        }
+      ],
+      "sidebarHidden": true,
+      "cards": 0,
+      "hasHamburger": true,
+      "title": "WebLauncher · 软件召唤阵"
+    },
+    "appmgr": {
+      "viewport": 375,
+      "scrollWidth": 375,
+      "overflowX": false,
+      "overCount": 0,
+      "overSample": [],
+      "smallTargets": 2,
+      "smallSample": [
+        {
+          "tag": "BUTTON",
+          "txt": "📜 审计",
+          "h": 27
+        },
+        {
+          "tag": "A",
+          "txt": "⬇ CSV",
+          "h": 28
+        }
+      ],
+      "sidebarHidden": null,
+      "cards": 2,
+      "hasHamburger": false,
+      "title": "应用管家 · Vue 3 + SQLite"
+    },
+    "logaudit": {
+      "viewport": 375,
+      "scrollWidth": 375,
+      "overflowX": false,
+      "overCount": 0,
+      "overSample": [],
+      "smallTargets": 0,
+      "smallSample": [],
+      "sidebarHidden": null,
+      "cards": 4,
+      "hasHamburger": false,
+      "title": "日志分析台 · toolbox-logaudit"
+    }
+  },
+  "iphone": {
+    "home": {
+      "viewport": 390,
+      "scrollWidth": 390,
+      "overflowX": false,
+      "overCount": 93,
+      "overSample": [
+        {
+          "tag": "A",
+          "cls": "brand-link",
+          "l": -250,
+          "r": 0,
+          "w": 250
+        },
+        {
+          "tag": "SPAN",
+          "cls": "brand-text font-weight-light",
+          "l": -242,
+          "r": -94,
+          "w": 148
+        },
+        {
+          "tag": "DIV",
+          "cls": "sidebar",
+          "l": -250,
+          "r": 0,
+          "w": 250
+        },
+        {
+          "tag": "DIV",
+          "cls": "user-panel mt-3 pb-3 mb-3 d-flex",
+          "l": -242,
+          "r": -8,
+          "w": 234
+        },
+        {
+          "tag": "DIV",
+          "cls": "info",
+          "l": -242,
+          "r": -115,
+          "w": 127
+        },
+        {
+          "tag": "A",
+          "cls": "d-block",
+          "l": -232,
+          "r": -120,
+          "w": 112
+        }
+      ],
+      "smallTargets": 11,
+      "smallSample": [
+        {
+          "tag": "BUTTON",
+          "txt": "",
+          "h": 31
+        },
+        {
+          "tag": "A",
+          "txt": "局域网启动中心",
+          "h": 24
+        },
+        {
+          "tag": "BUTTON",
+          "txt": "＋ 把 G: 加入扫描（固定",
+          "h": 30
+        },
+        {
+          "tag": "BUTTON",
+          "txt": "打开",
+          "h": 29
+        },
+        {
+          "tag": "A",
+          "txt": "新标签页",
+          "h": 29
+        },
+        {
+          "tag": "BUTTON",
+          "txt": "打开",
+          "h": 29
+        }
+      ],
+      "sidebarHidden": true,
+      "cards": 262,
+      "hasHamburger": true,
+      "title": "WebLauncher · 软件召唤阵"
+    },
+    "appmgr": {
+      "viewport": 390,
+      "scrollWidth": 390,
+      "overflowX": false,
+      "overCount": 0,
+      "overSample": [],
+      "smallTargets": 2,
+      "smallSample": [
+        {
+          "tag": "BUTTON",
+          "txt": "📜 审计",
+          "h": 27
+        },
+        {
+          "tag": "A",
+          "txt": "⬇ CSV",
+          "h": 28
+        }
+      ],
+      "sidebarHidden": null,
+      "cards": 1,
+      "hasHamburger": false,
+      "title": "应用管家 · Vue 3 + SQLite"
+    },
+    "logaudit": {
+      "viewport": 390,
+      "scrollWidth": 390,
+      "overflowX": false,
+      "overCount": 0,
+      "overSample": [],
+      "smallTargets": 0,
+      "smallSample": [],
+      "sidebarHidden": null,
+      "cards": 4,
+      "hasHamburger": false,
+      "title": "日志分析台 · toolbox-logaudit"
+    }
+  },
+  "pad": {
+    "home": {
+      "viewport": 820,
+      "scrollWidth": 820,
+      "overflowX": false,
+      "overCount": 90,
+      "overSample": [
+        {
+          "tag": "A",
+          "cls": "brand-link",
+          "l": -250,
+          "r": 0,
+          "w": 250
+        },
+        {
+          "tag": "SPAN",
+          "cls": "brand-text font-weight-light",
+          "l": -242,
+          "r": -94,
+          "w": 148
+        },
+        {
+          "tag": "DIV",
+          "cls": "sidebar",
+          "l": -250,
+          "r": 0,
+          "w": 250
+        },
+        {
+          "tag": "DIV",
+          "cls": "user-panel mt-3 pb-3 mb-3 d-flex",
+          "l": -242,
+          "r": -8,
+          "w": 234
+        },
+        {
+          "tag": "DIV",
+          "cls": "info",
+          "l": -242,
+          "r": -115,
+          "w": 127
+        },
+        {
+          "tag": "A",
+          "cls": "d-block",
+          "l": -232,
+          "r": -120,
+          "w": 112
+        }
+      ],
+      "smallTargets": 42,
+      "smallSample": [
+        {
+          "tag": "BUTTON",
+          "txt": "",
+          "h": 31
+        },
+        {
+          "tag": "A",
+          "txt": "局域网启动中心",
+          "h": 24
+        },
+        {
+          "tag": "BUTTON",
+          "txt": "＋ 把 G: 加入扫描（固定",
+          "h": 30
+        },
+        {
+          "tag": "BUTTON",
+          "txt": "打开",
+          "h": 29
+        },
+        {
+          "tag": "A",
+          "txt": "新标签页",
+          "h": 29
+        },
+        {
+          "tag": "BUTTON",
+          "txt": "打开",
+          "h": 29
+        }
+      ],
+      "sidebarHidden": true,
+      "cards": 262,
+      "hasHamburger": true,
+      "title": "WebLauncher · 软件召唤阵"
+    },
+    "appmgr": {
+      "viewport": 820,
+      "scrollWidth": 820,
+      "overflowX": false,
+      "overCount": 0,
+      "overSample": [],
+      "smallTargets": 86,
+      "smallSample": [
+        {
+          "tag": "BUTTON",
+          "txt": "📜 审计",
+          "h": 27
+        },
+        {
+          "tag": "A",
+          "txt": "⬇ CSV",
+          "h": 28
+        },
+        {
+          "tag": "BUTTON",
+          "txt": "🚀 启动",
+          "h": 27
+        },
+        {
+          "tag": "BUTTON",
+          "txt": "⭐收藏",
+          "h": 27
+        },
+        {
+          "tag": "BUTTON",
+          "txt": "停用",
+          "h": 27
+        },
+        {
+          "tag": "BUTTON",
+          "txt": "评分",
+          "h": 27
+        }
+      ],
+      "sidebarHidden": null,
+      "cards": 1,
+      "hasHamburger": false,
+      "title": "应用管家 · Vue 3 + SQLite"
+    },
+    "logaudit": {
+      "viewport": 820,
+      "scrollWidth": 820,
+      "overflowX": false,
+      "overCount": 0,
+      "overSample": [],
+      "smallTargets": 0,
+      "smallSample": [],
+      "sidebarHidden": null,
+      "cards": 4,
+      "hasHamburger": false,
+      "title": "日志分析台 · toolbox-logaudit"
+    }
+  }
+}

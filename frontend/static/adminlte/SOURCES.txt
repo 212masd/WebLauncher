@@ -1,0 +1,34 @@
+AdminLTE 3.2.0 静态资源来源与许可
+====================================
+
+本目录中的第三方前端资源均来自公开 npm 包，已本地化，页面运行时不访问外网。
+
+1. admin-lte@3.2.0  (MIT License, https://adminlte.io)
+   - dist/css/adminlte.min.css        -> css/adminlte.min.css
+   - dist/js/adminlte.min.js          -> js/adminlte.min.js
+   - starter.html                     -> templates/starter.upstream.html
+   - pages/examples/login.html        -> templates/login.upstream.html
+   来源: https://unpkg.com/admin-lte@3.2.0/
+
+2. jquery@3.6.0  (MIT License)
+   - dist/jquery.min.js               -> js/jquery.min.js
+   来源: https://unpkg.com/jquery@3.6.0/
+
+3. bootstrap@4.6.2  (MIT License)
+   - dist/js/bootstrap.bundle.min.js  -> js/bootstrap.bundle.min.js
+   来源: https://unpkg.com/bootstrap@4.6.2/
+
+4. @fortawesome/fontawesome-free@5.15.4  (Font: SIL OFL 1.1 / Code: MIT)
+   - css/all.min.css                  -> plugins/fontawesome-free/css/all.min.css
+   - webfonts/fa-solid-900.woff2
+   - webfonts/fa-regular-400.woff2
+   - webfonts/fa-brands-400.woff2
+   来源: https://unpkg.com/@fortawesome/fontawesome-free@5.15.4/
+
+页面由 tools/build_frontend_template.py 从 templates/*.upstream.html 生成，
+只替换业务容器与资源路径；重新生成命令：
+
+    .venv/Scripts/python.exe tools/build_frontend_template.py
+
+WebLauncher 自有样式 frontend/static/wl-adminlte.css 仅作用于内容区/抽屉/弹窗，
+不修改 AdminLTE 与 Bootstrap 的全局类名。

@@ -1,48 +1,144 @@
 <!DOCTYPE html>
+<!--
+This is a starter template page. Use this page to start your new project from
+scratch. This page gets rid of all links and provides the needed markup only.
+-->
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WebLauncher · 软件召唤阵</title>
-<link rel="stylesheet" href="/static/app.css?v=4">
-</head>
-<body>
-<div class="bg-orbs"><span></span><span></span><span></span></div>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebLauncher · 软件召唤阵</title>
 
-<header class="topbar">
-  <div class="brand">
-    <div class="logo">🌸</div>
-    <div>
-      <h1>WebLauncher</h1>
-      <p class="sub">软件召唤阵 · 局域网启动中心</p>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="/static/adminlte/plugins/fontawesome-free/css/all.min.css">
+  <!-- Theme style -->
+  <link rel="stylesheet" href="/static/adminlte/css/adminlte.min.css">
+  <!-- WebLauncher 业务样式：仅作用于内容区，避免污染 AdminLTE -->
+  <link rel="stylesheet" href="/static/wl-adminlte.css?v=1">
+</head>
+<body class="hold-transition sidebar-mini">
+<div class="wrapper">
+
+  <!-- Navbar -->
+  <nav class="main-header navbar navbar-expand navbar-white navbar-light">
+    <ul class="navbar-nav">
+      <li class="nav-item">
+        <a class="nav-link" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
+      </li>
+      <li class="nav-item d-none d-sm-inline-block">
+        <a href="/" class="nav-link">首页</a>
+      </li>
+    </ul>
+    <form class="form-inline ml-3" onsubmit="return false">
+      <div class="input-group input-group-sm">
+        <input id="search" class="form-control form-control-navbar" type="search"
+               placeholder="搜索应用…" autocomplete="off" aria-label="搜索">
+        <div class="input-group-append">
+          <button class="btn btn-navbar" type="button"><i class="fas fa-search"></i></button>
+        </div>
+      </div>
+    </form>
+    <ul class="navbar-nav ml-auto">
+      <li class="nav-item">
+        <a class="nav-link" href="javascript:void(0)" id="btn-admin" title="管理">
+          <i class="fas fa-cog"></i><span class="d-none d-sm-inline"> 管理</span></a>
+      </li>
+      <li class="nav-item d-none d-sm-inline-block">
+        <a href="/apps/app-manager/" class="nav-link" title="应用管家（SQLite + Vue 3）">
+          <i class="fas fa-th-large"></i> 应用管家</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="javascript:void(0)" id="btn-logout" title="退出">
+          <i class="fas fa-sign-out-alt"></i><span class="d-none d-sm-inline"> 退出</span></a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" data-widget="fullscreen" href="#" role="button"><i class="fas fa-expand-arrows-alt"></i></a>
+      </li>
+    </ul>
+  </nav>
+  <!-- /.navbar -->
+
+  <!-- Main Sidebar Container -->
+  <aside class="main-sidebar sidebar-dark-primary elevation-4">
+    <a href="/" class="brand-link">
+      <span class="brand-text font-weight-light">🌸 WebLauncher</span>
+    </a>
+    <div class="sidebar">
+      <div class="user-panel mt-3 pb-3 mb-3 d-flex">
+        <div class="info"><a href="/" class="d-block">局域网启动中心</a></div>
+      </div>
+      <nav class="mt-2">
+        <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
+          <li class="nav-item"><a href="#wl-app-root" class="nav-link active">
+            <i class="nav-icon fas fa-th"></i><p>本机软件</p></a></li>
+          <li class="nav-item"><a href="#plugin-section" class="nav-link">
+            <i class="nav-icon fas fa-puzzle-piece"></i><p>插件应用</p></a></li>
+          <li class="nav-item"><a href="/apps/app-manager/" class="nav-link">
+            <i class="nav-icon fas fa-database"></i><p>应用管家 <span class="right badge badge-info">新</span></p></a></li>
+          <li class="nav-item"><a href="/apps/toolbox-logaudit/" class="nav-link">
+            <i class="nav-icon fas fa-chart-line"></i><p>日志分析台</p></a></li>
+          <li class="nav-item"><a href="javascript:void(0)" id="nav-admin" class="nav-link">
+            <i class="nav-icon fas fa-cogs"></i><p>扫描与插件管理</p></a></li>
+        </ul>
+        <ul id="side-plugins" class="nav nav-pills nav-sidebar flex-column" role="menu"></ul>
+      </nav>
+    </div>
+  </aside>
+
+  <!-- Content Wrapper. Contains page content -->
+  <div class="content-wrapper">
+    <!-- Content Header (Page header) -->
+  <div class="content-header">
+    <div class="container-fluid">
+      <div class="row mb-2">
+        <div class="col-sm-8">
+          <h1 class="m-0">软件召唤阵 <small class="text-muted">WebLauncher · 局域网启动中心</small></h1>
+        </div>
+      </div>
     </div>
   </div>
-  <div class="topbar-actions">
-    <input id="search" class="search" type="search" placeholder="搜索应用…" autocomplete="off">
-    <button id="btn-admin" class="btn ghost" title="管理">⚙️ 管理</button>
-    <button id="btn-logout" class="btn ghost" title="退出">退出</button>
-  </div>
-</header>
+  <!-- /.content-header -->
 
-<div id="drive-banner" class="banner hidden"></div>
-
-<main>
-  <section id="plugin-section" class="plugin-section hidden">
-    <h2 class="section-title">🧩 插件应用 <span class="hint">（apps/ 目录下的挂载应用）</span></h2>
-    <div id="plugin-grid" class="grid plugin-grid"></div>
+  <!-- Main content -->
+  <section class="content" id="wl-app-root">
+    <div class="container-fluid">
+      <div id="drive-banner" class="banner hidden"></div>
+      <section id="plugin-section" class="plugin-section hidden">
+        <h2 class="section-title">🧩 插件应用 <span class="hint">（apps/ 目录下的挂载应用）</span></h2>
+        <div id="plugin-grid" class="grid plugin-grid"></div>
+      </section>
+      <h2 id="app-title" class="section-title">📦 本机软件 <span id="count" class="count"></span></h2>
+      <nav id="cat-bar" class="cat-bar"></nav>
+      <section id="grid" class="grid"></section>
+      <p id="empty" class="empty hidden">没有匹配的应用 —— 试试「管理 → 重新扫描」</p>
+    </div>
   </section>
-  <h2 id="app-title" class="section-title">📦 本机软件 <span id="count" class="count"></span></h2>
-  <nav id="cat-bar" class="cat-bar"></nav>
-  <section id="grid" class="grid"></section>
-  <p id="empty" class="empty hidden">没有匹配的应用 —— 试试「⚙️ 管理 → 重新扫描」</p>
-</main>
-
-<!-- 管理抽屉 -->
-<aside id="drawer" class="drawer hidden">
-  <div class="drawer-head">
-    <h2>⚙️ 管理</h2>
-    <button id="btn-close-drawer" class="btn ghost">✕</button>
+  <!-- /.content -->
   </div>
+  <!-- /.content-wrapper -->
+
+  <!-- Control Sidebar -->
+  <aside class="control-sidebar control-sidebar-dark">
+    <div class="p-3">
+      <h5>快捷入口</h5>
+      <p><a href="/apps/app-manager/" class="text-white">应用管家 · SQLite CRUD</a></p>
+      <p><a href="/apps/toolbox-logaudit/" class="text-white">日志分析台 · 安全审计</a></p>
+    </div>
+  </aside>
+  <!-- /.control-sidebar -->
+
+  <!-- Main Footer -->
+  <footer class="main-footer">
+    <div class="float-right d-none d-sm-inline">基于 AdminLTE 3.2.0 官方模板</div>
+    <strong>WebLauncher · 局域网软件启动中心</strong>
+  </footer>
+</div>
+<!-- ./wrapper -->
+
+
+<!-- WebLauncher 管理抽屉 / 编辑浮层 / 提示条（DOM 契约与 app.js 一致） -->
+<aside id="drawer" class="drawer hidden">
+  <div class="drawer-head"><h2>⚙️ 管理</h2><button id="btn-close-drawer" class="btn ghost">✕</button></div>
   <div class="drawer-body">
     <h3>扫描目录（按盘符稳健扫描，浅层识别主程序）</h3>
     <ul id="roots-list" class="roots-list"></ul>
@@ -54,7 +150,7 @@
     <button id="btn-rescan" class="btn primary wide">🔄 重新扫描（增量、带预算）</button>
 
     <h3>导入应用（单条 EXE / 批量）</h3>
-    <p class="hint">单条：粘贴一个 EXE 的绝对路径。批量：每行一个 EXE 绝对路径或目录（目录默认只识别主程序；勾选递归则收录子目录内全部 exe，单目录最多 200 条）。</p>
+    <p class="hint">单条：粘贴一个 EXE 的绝对路径。批量：每行一个绝对路径或目录；勾选递归可收录子目录内 exe（单目录最多 200 条）。</p>
     <div class="row">
       <input id="import-exe" class="input" placeholder="D:\Tools\App\App.exe">
       <button id="btn-import-one" class="btn primary">导入</button>
@@ -80,7 +176,6 @@
   </div>
 </aside>
 
-<!-- 条目编辑浮层（C：单条 CRUD 的 UI） -->
 <div id="wl-modal" class="wl-modal hidden">
   <div class="wl-modal-card">
     <div class="wl-modal-head">
@@ -101,8 +196,17 @@
     </div>
   </div>
 </div>
-
 <div id="toast" class="toast hidden"></div>
-<script src="/static/app.js?v=4"></script>
+
+<!-- REQUIRED SCRIPTS -->
+
+<!-- jQuery -->
+<script src="/static/adminlte/js/jquery.min.js"></script>
+<!-- Bootstrap 4 -->
+<script src="/static/adminlte/js/bootstrap.bundle.min.js"></script>
+<!-- AdminLTE App -->
+<script src="/static/adminlte/js/adminlte.min.js"></script>
+<!-- WebLauncher 业务逻辑 -->
+<script src="/static/app.js?v=5"></script>
 </body>
 </html>

@@ -249,6 +249,14 @@ async function loadPlugins() {
       }
       grid.appendChild(card);
     }
+    // 侧边栏同步列出已加载插件（模板原生 nav-sidebar 结构）
+    const side = $("#side-plugins");
+    if (side) {
+      side.innerHTML = '<li class="nav-header">已加载插件</li>' + list.map(p =>
+        `<li class="nav-item"><a href="/apps/${p.name}/" class="nav-link">
+           <i class="nav-icon ${p.group === "toolbox" ? "fas fa-wrench" : "far fa-circle"}"></i>
+           <p>${p.title || p.name}</p></a></li>`).join("");
+    }
   } catch (e) {
     sec.classList.add("hidden");
   }
@@ -293,6 +301,7 @@ $("#wl-edit-save").onclick = saveEdit;
 $("#wl-edit-del").onclick = deleteEdit;
 $("#wl-modal").addEventListener("click", e => { if (e.target.id === "wl-modal") closeEdit(); });
 $("#btn-admin").onclick = openDrawer;
+if ($("#nav-admin")) $("#nav-admin").onclick = openDrawer;
 $("#btn-close-drawer").onclick = () => $("#drawer").classList.add("hidden");
 $("#btn-logout").onclick = async () => { await api("/api/logout", {}); location.href = "/login"; };
 $("#btn-rescan").onclick = async () => {
