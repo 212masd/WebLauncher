@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🗑️ 批量删除管家</title>
+<style>
+  :root{
+    --bg1:#0b1020; --bg2:#131a33;
+    --card:rgba(255,255,255,.06); --card-border:rgba(255,255,255,.09);
+    --text:#e8ecf5; --muted:#9aa5c4;
+    --indigo:#6366f1; --cyan:#22d3ee;
+    --red:#ef4444; --red-dark:#dc2626;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    background:linear-gradient(160deg,var(--bg1),var(--bg2));
+    color:var(--text); min-height:100vh; padding:24px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  header.top{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:20px;flex-wrap:wrap;gap:12px;
+  }
+  header.top h1{font-size:22px;font-weight:700;letter-spacing:.5px}
+  header.top h1 .icon{margin-right:8px}
+  .env-chip{
+    background:var(--card);border:1px solid var(--card-border);
+    border-radius:var(--radius);padding:10px 16px;font-size:13px;color:var(--muted);
+    backdrop-filter:blur(8px);
+  }
+  .env-chip b{color:var(--text)}
+  .card{
+    background:var(--card);border:1px solid var(--card-border);
+    border-radius:var(--radius);padding:20px;margin-bottom:18px;
+    backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.25);
+  }
+  .card h2{font-size:16px;margin-bottom:14px;color:var(--text)}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field.full{grid-column:1/-1}
+  label{font-size:13px;color:var(--muted)}
+  input[type=text],input[type=number]{
+    background:rgba(0,0,0,.28);border:1px solid var(--card-border);
+    border-radius:10px;padding:10px 12px;color:var(--text);font-size:14px;
+    outline:none;transition:border-color .15s;
+  }
+  input[type=text]:focus,input[type=number]:focus{border-color:var(--indigo)}
+  .checks{display:flex;gap:20px;flex-wrap:wrap;align-items:center;padding-top:6px}
+  .checks label{display:flex;align-items:center;gap:8px;color:var(--text);font-size:14px;cursor:pointer}
+  .checks input{width:16px;height:16px;accent-color:var(--indigo)}
+  .btn-row{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
+  button{
+    border:none;border-radius:var(--radius);padding:11px 20px;font-size:14px;
+    font-weight:600;cursor:pointer;color:#fff;transition:opacity .15s,transform .1s;
+  }
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button:not(:disabled):active{transform:scale(.98)}
+  .btn-primary{background:linear-gradient(135deg,var(--indigo),var(--cyan))}
+  .btn-danger{background:linear-gradient(135deg,var(--red),var(--red-dark))}
+  .btn-ghost{background:rgba(255,255,255,.08);border:1px solid var(--card-border)}
+  .summary{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .stat{
+    background:rgba(0,0,0,.22);border:1px solid var(--card-border);
+    border-radius:12px;padding:12px 16px;min-width:130px;
+  }
+  .stat .num{font-size:20px;font-weight:700}
+  .stat .lab{font-size:12px;color:var(--muted);margin-top:2px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{
+    background:rgba(99,102,241,.16);border:1px solid rgba(99,102,241,.35);
+    color:#c7d2fe;border-radius:999px;padding:5px 12px;font-size:12px;
+  }
+  .warn{
+    background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);
+    color:#fca5a5;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:12px;
+  }
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:middle}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+  td.path{color:var(--muted);word-break:break-all}
+  .tag{display:inline-block;background:rgba(34,211,238,.14);color:var(--cyan);
+    border-radius:6px;padding:2px 8px;font-size:11px;margin-right:4px}
+  .table-scroll{max-height:320px;overflow:auto}
+  .mini-btn{padding:7px 12px;font-size:12px;border-radius:10px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .toast{
+    position:fixed;right:24px;top:24px;z-index:100;display:flex;flex-direction:column;gap:10px;
+  }
+  .toast .t{
+    background:rgba(19,26,51,.95);border:1px solid var(--card-border);
+    border-left:3px solid var(--cyan);border-radius:12px;padding:12px 16px;
+    font-size:13px;min-width:240px;box-shadow:0 10px 30px rgba(0,0,0,.4);
+    animation:slideIn .2s ease;
+  }
+  .toast .t.error{border-left-color:var(--red)}
+  .toast .t.ok{border-left-color:#22c55e}
+  @keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:none;opacity:1}}
+  /* 二次确认弹窗 */
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(4,8,20,.66);z-index:90;
+    display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);
+  }
+  .modal{
+    background:var(--bg2);border:1px solid var(--card-border);border-radius:var(--radius);
+    padding:24px;width:min(440px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.5);
+  }
+  .modal h3{font-size:16px;margin-bottom:10px}
+  .modal p{font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:14px}
+  .modal .danger-text{color:#fca5a5}
+  .modal input[type=text]{width:100%;margin-bottom:14px}
+  .modal .checks{padding:0 0 14px}
+  .modal .btn-row{margin-top:0;justify-content:flex-end}
+  .hidden{display:none !important}
+  .spinner{
+    display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.35);
+    border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .muted{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1><span class="icon">🗑️</span>批量删除管家</h1>
+    <div class="env-chip" id="envChip">回收站占用：加载中…</div>
+  </header>
+
+  <!-- 扫描规则 -->
+  <section class="card">
+    <h2>① 扫描规则（只读预览，不会改动文件）</h2>
+    <div class="grid">
+      <div class="field full">
+        <label>根目录（绝对路径，必填）</label>
+        <input type="text" id="root" placeholder="例如 D:\素材\旧缓存">
+      </div>
+      <div class="field">
+        <label>文件后缀（逗号分隔，如 .tmp,.log）</label>
+        <input type="text" id="exts" placeholder=".tmp,.log">
+      </div>
+      <div class="field">
+        <label>文件名通配（逗号分隔，如 *广告*,*.tmp）</label>
+        <input type="text" id="patterns" placeholder="*广告*,*.tmp">
+      </div>
+      <div class="field">
+        <label>修改时间早于 N 天（0 表示不限）</label>
+        <input type="number" id="older" min="0" value="0">
+      </div>
+      <div class="field">
+        <label>大于 N MB（0 表示不限）</label>
+        <input type="number" id="larger" min="0" step="0.1" value="0">
+      </div>
+      <div class="field full">
+        <label>清单文件（可选，TXT 一行一个绝对路径）</label>
+        <input type="text" id="listFile" placeholder="例如 D:\clean\del_list.txt">
+      </div>
+      <div class="field full">
+        <div class="checks">
+          <label><input type="checkbox" id="emptyDirs"> 包含空目录</label>
+          <label><input type="checkbox" id="dup"> 标记重名同大小的重复文件</label>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" id="btnPreview" onclick="doPreview()">🔍 生成预览计划</button>
+    </div>
+  </section>
+
+  <!-- 预览结果 -->
+  <section class="card hidden" id="resultCard">
+    <h2>② 预览结果</h2>
+    <div class="summary" id="summary"></div>
+    <div class="chips" id="breakdown"></div>
+    <div class="warn hidden" id="truncateWarn"></div>
+    <div class="table-scroll" style="margin-top:14px">
+      <table>
+        <thead><tr><th>名称</th><th>大小</th><th>命中规则</th><th>路径</th></tr></thead>
+        <tbody id="itemRows"></tbody>
+      </table>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" id="btnApply" onclick="openApplyModal()">♻️ 移入回收站（可撤销）</button>
+      <button class="btn-danger" id="btnPurge" onclick="openPurgeModal()">🔥 彻底删除（不可撤销）</button>
+    </div>
+    <p class="muted" style="margin-top:10px">彻底删除前必须先用「移入回收站」走过同一计划；如确需强制可在弹窗勾选 force。</p>
+  </section>
+
+  <!-- 回收站 -->
+  <section class="card">
+    <h2>③ 回收站记录</h2>
+    <div class="btn-row" style="margin-top:0;margin-bottom:14px">
+      <button class="btn-ghost" onclick="loadTrash()">🔄 刷新回收站</button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>ID</th><th>原路径</th><th>大小</th><th>时间</th><th>操作</th></tr></thead>
+        <tbody id="trashRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 审计日志 -->
+  <section class="card">
+    <h2>④ 审计日志（最近 50 条）</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>时间</th><th>动作</th><th>详情</th></tr></thead>
+        <tbody id="auditRows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- 弹窗 -->
+<div class="modal-mask hidden" id="modalMask">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+var state = { plan: null };
+
+function $(id){ return document.getElementById(id); }
+
+function toast(msg, type){
+  var box = $("toast");
+  var t = document.createElement("div");
+  t.className = "t " + (type || "");
+  t.textContent = msg;
+  box.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 3600);
+}
+
+async function api(path, opts){
+  opts = opts || {};
+  opts.headers = Object.assign({"Content-Type":"application/json"}, opts.headers || {});
+  var res = await fetch("api/" + path, opts);
+  if (res.status === 401){
+    toast("请先登录 WebLauncher 控制台", "error");
+    throw new Error("401 未登录");
+  }
+  var body = null;
+  try { body = await res.json(); } catch(e){}
+  if (!res.ok){
+    var detail = (body && body.detail) ? body.detail : ("错误 " + res.status);
+    toast(detail, "error");
+    throw new Error(detail);
+  }
+  return body;
+}
+
+function humanSize(n){
+  n = Number(n) || 0;
+  var u = ["B","KB","MB","GB","TB"], i = 0;
+  while (n >= 1024 && i < u.length - 1){ n /= 1024; i++; }
+  return (i === 0 ? n : n.toFixed(1)) + " " + u[i];
+}
+
+function collectRules(){
+  var exts = $("exts").value.split(/[,;\s]+/).filter(Boolean);
+  var pats = $("patterns").value.split(/[,，]+/).filter(Boolean);
+  return {
+    empty_dirs: $("emptyDirs").checked,
+    exts: exts,
+    name_patterns: pats,
+    older_than_days: Number($("older").value) || 0,
+    larger_than_mb: Number($("larger").value) || 0,
+    duplicate: $("dup").checked,
+    list_file: $("listFile").value.trim()
+  };
+}
+
+function reasonLabel(r){
+  return {
+    exts:"后缀", name_patterns:"文件名", older_than_days:"时长",
+    larger_than_mb:"大小", duplicate:"重复", empty_dirs:"空目录", list_file:"清单"
+  }[r] || r;
+}
+
+async function doPreview(){
+  var root = $("root").value.trim();
+  if (!root){ toast("请填写根目录", "error"); return; }
+  var btn = $("btnPreview");
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 扫描中…';
+  try{
+    var data = await api("preview", {method:"POST", body: JSON.stringify({root: root, rules: collectRules(), limit: 2000})});
+    state.plan = data;
+    renderResult(data);
+    toast("预览完成：共 " + data.total + " 项，" + data.total_size_human, "ok");
+  }catch(e){ /* 已提示 */ }
+  finally{ btn.disabled = false; btn.textContent = "🔍 生成预览计划"; }
+}
+
+function renderResult(data){
+  $("resultCard").classList.remove("hidden");
+  var s = $("summary");
+  s.innerHTML =
+    '<div class="stat"><div class="num">' + data.total + '</div><div class="lab">命中项数</div></div>' +
+    '<div class="stat"><div class="num">' + data.total_size_human + '</div><div class="lab">合计大小</div></div>';
+  var b = $("breakdown");
+  b.innerHTML = "";
+  Object.keys(data.breakdown).forEach(function(k){
+    if (data.breakdown[k] > 0){
+      var c = document.createElement("span");
+      c.className = "chip";
+      c.textContent = reasonLabel(k) + " × " + data.breakdown[k];
+      b.appendChild(c);
+    }
+  });
+  var w = $("truncateWarn");
+  if (data.truncated){ w.classList.remove("hidden"); w.textContent = "⚠️ " + data.note; }
+  else { w.classList.add("hidden"); }
+
+  var rows = $("itemRows");
+  rows.innerHTML = "";
+  data.items.forEach(function(it){
+    var tr = document.createElement("tr");
+    var tags = it.reasons.map(function(r){ return '<span class="tag">' + reasonLabel(r) + "</span>"; }).join("");
+    tr.innerHTML =
+      "<td>" + escapeHtml(it.name) + "</td>" +
+      "<td>" + humanSize(it.size) + "</td>" +
+      "<td>" + tags + "</td>" +
+      '<td class="path">' + escapeHtml(it.path) + (it.error ? '<div class="muted" style="color:#fca5a5">' + escapeHtml(it.error) + "</div>" : "") + "</td>";
+    rows.appendChild(tr);
+  });
+}
+
+function escapeHtml(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+
+/* ---------------- 弹窗 ---------------- */
+function openModal(html){
+  $("modalBox").innerHTML = html;
+  $("modalMask").classList.remove("hidden");
+}
+function closeModal(){ $("modalMask").classList.add("hidden"); }
+
+function openApplyModal(){
+  if (!state.plan){ toast("请先生成预览计划", "error"); return; }
+  var p = state.plan;
+  openModal(
+    "<h3>♻️ 移入回收站确认</h3>" +
+    '<p>即将把 <b>' + p.total + "</b> 项（" + p.total_size_human + "）移入回收站，可随时原样恢复。</p>" +
+    '<p>请精确输入 <b>「确认删除」</b> 以继续：</p>' +
+    '<input type="text" id="modalText" placeholder="确认删除">' +
+    '<div class="btn-row">' +
+      '<button class="btn-ghost" onclick="closeModal()">取消</button>' +
+      '<button class="btn-primary" id="modalOk" onclick="submitApply()">确认移入回收站</button>' +
+    "</div>"
+  );
+}
+
+async function submitApply(){
+  var text = $("modalText").value.trim();
+  if (text !== "确认删除"){ toast("确认文本不正确，未做任何改动", "error"); return; }
+  var btn = $("modalOk");
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 执行中…';
+  try{
+    var snap = await api("apply", {method:"POST", body: JSON.stringify({
+      plan_id: state.plan.plan_id, token: state.plan.token, confirm: text
+    })});
+    closeModal();
+    await pollJob(snap.id);
+    await loadTrash(); await loadAudit();
+  }catch(e){}
+  finally{ if (!btn.disabled) btn.textContent = "确认移入回收站"; }
+}
+
+function openPurgeModal(){
+  if (!state.plan){ toast("请先生成预览计划", "error"); return; }
+  var p = state.plan;
+  openModal(
+    '<h3 class="danger-text">🔥 彻底删除（不可撤销）</h3>' +
+    '<p class="danger-text">彻底删除后文件无法从回收站恢复，请再三确认。即将处理 <b>' + p.total + "</b> 项。</p>" +
+    '<p>请精确输入 <b>「彻底删除」</b> 以继续：</p>' +
+    '<input type="text" id="modalText" placeholder="彻底删除">' +
+    '<div class="checks">' +
+      '<label><input type="checkbox" id="modalHard"> 我已知晓此操作不可撤销（二次确认）</label>' +
+      '<label><input type="checkbox" id="modalForce"> force：未先 /apply 也强制彻底删除</label>' +
+    "</div>" +
+    '<div class="btn-row">' +
+      '<button class="btn-ghost" onclick="closeModal()">取消</button>' +
+      '<button class="btn-danger" id="modalOk" onclick="submitPurge()">确认彻底删除</button>' +
+    "</div>"
+  );
+}
+
+async function submitPurge(){
+  var text = $("modalText").value.trim();
+  var hard = $("modalHard").checked;
+  var force = $("modalForce").checked;
+  if (text !== "彻底删除"){ toast("确认文本不正确，未做任何改动", "error"); return; }
+  if (!hard){ toast("必须勾选二次确认（已知晓不可撤销）", "error"); return; }
+  var btn = $("modalOk");
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 执行中…';
+  try{
+    var data = await api("purge", {method:"POST", body: JSON.stringify({
+      plan_id: state.plan.plan_id, token: state.plan.token,
+      confirm: text, hard_confirm: hard, force: force
+    })});
+    closeModal();
+    toast("已彻底删除 " + data.purged + " 项", "ok");
+    await loadTrash(); await loadAudit();
+  }catch(e){}
+  finally{ if (!btn.disabled) btn.textContent = "确认彻底删除"; }
+}
+
+async function pollJob(jobId){
+  for (var i = 0; i < 60; i++){
+    await new Promise(function(r){ setTimeout(r, 500); });
+    var snap = await api("job/" + jobId);
+    if (snap.state === "done"){
+      var res = snap.result || {};
+      toast("完成：成功 " + (res.ok || 0) + "，失败 " + (res.fail || 0) + "，跳过 " + (res.skipped || 0), "ok");
+      return;
+    }
+    if (snap.state === "error"){ toast("作业出错：" + snap.error, "error"); return; }
+    if (snap.state === "cancelled"){ toast("作业已取消", "error"); return; }
+  }
+}
+
+/* ---------------- 回收站 ---------------- */
+async function loadTrash(){
+  try{
+    var data = await api("trash");
+    var rows = $("trashRows");
+    rows.innerHTML = "";
+    if (!data.records.length){
+      rows.innerHTML = '<tr><td colspan="5" class="muted">回收站为空</td></tr>';
+      return;
+    }
+    data.records.forEach(function(r){
+      var tr = document.createElement("tr");
+      tr.innerHTML =
+        "<td>" + escapeHtml(r.id) + "</td>" +
+        '<td class="path">' + escapeHtml(r.src) + "</td>" +
+        "<td>" + humanSize(r.size) + "</td>" +
+        "<td>" + escapeHtml(r.ts) + "</td>" +
+        '<td class="actions">' +
+          '<button class="btn-ghost mini-btn" onclick="restoreOne(\'' + r.id + '\')">↩ 恢复</button>' +
+          '<button class="btn-danger mini-btn" onclick="purgeOne(\'' + r.id + '\')">🔥 清除</button>' +
+        "</td>";
+      rows.appendChild(tr);
+    });
+    var used = data.records.reduce(function(a, r){ return a + Number(r.size || 0); }, 0);
+    $("envChip").innerHTML = "回收站占用：<b>" + humanSize(used) + "</b>（" + data.records.length + " 条）";
+  }catch(e){}
+}
+
+async function restoreOne(id){
+  openModal(
+    "<h3>↩ 恢复文件</h3>" +
+    '<p>将把该记录还原到原路径；若原位置已有同名文件将跳过。</p>' +
+    '<div class="btn-row">' +
+      '<button class="btn-ghost" onclick="closeModal()">取消</button>' +
+      '<button class="btn-primary" id="modalOk" onclick="doRestore(\'' + id + '\')">确认恢复</button>' +
+    "</div>"
+  );
+}
+
+async function doRestore(id){
+  try{
+    var data = await api("trash/restore", {method:"POST", body: JSON.stringify({id: id})});
+    closeModal();
+    toast(data.message || "已恢复", "ok");
+    await loadTrash(); await loadAudit();
+  }catch(e){}
+}
+
+function purgeOne(id){
+  openModal(
+    '<h3 class="danger-text">🔥 清除回收站记录（不可撤销）</h3>' +
+    '<p class="danger-text">此操作会把该记录从回收站彻底删除，无法恢复。请精确输入 <b>「彻底删除」</b>：</p>' +
+    '<input type="text" id="modalText" placeholder="彻底删除">' +
+    '<div class="btn-row">' +
+      '<button class="btn-ghost" onclick="closeModal()">取消</button>' +
+      '<button class="btn-danger" id="modalOk" onclick="doPurgeOne(\'' + id + '\')">确认清除</button>' +
+    "</div>"
+  );
+}
+
+async function doPurgeOne(id){
+  var text = $("modalText").value.trim();
+  if (text !== "彻底删除"){ toast("确认文本不正确，未做任何改动", "error"); return; }
+  try{
+    var data = await api("trash/purge", {method:"POST", body: JSON.stringify({id: id})});
+    closeModal();
+    toast(data.message || "已彻底删除", "ok");
+    await loadTrash(); await loadAudit();
+  }catch(e){}
+}
+
+/* ---------------- 审计 ---------------- */
+async function loadAudit(){
+  try{
+    var data = await api("audit?limit=50");
+    var rows = $("auditRows");
+    rows.innerHTML = "";
+    if (!data.records.length){
+      rows.innerHTML = '<tr><td colspan="3" class="muted">暂无审计记录</td></tr>';
+      return;
+    }
+    data.records.forEach(function(r){
+      var tr = document.createElement("tr");
+      var detail = JSON.stringify(r, function(k, v){
+        return (k === "token" || k === "cookie") ? "[REDACTED]" : v;
+      });
+      tr.innerHTML =
+        "<td>" + escapeHtml(r.ts || "") + "</td>" +
+        "<td>" + escapeHtml(r.action || "") + "</td>" +
+        '<td class="path">' + escapeHtml(detail) + "</td>";
+      rows.appendChild(tr);
+    });
+  }catch(e){}
+}
+
+/* ---------------- 初始化 ---------------- */
+(async function init(){
+  try{
+    var env = await api("env");
+    $("envChip").innerHTML = "回收站占用：<b>" + env.trash_used_human + "</b>（" + env.trash_count + " 条）";
+  }catch(e){}
+  await loadTrash();
+  await loadAudit();
+})();
+</script>
+</body>
+</html>

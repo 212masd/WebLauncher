@@ -65,6 +65,8 @@ def _load_plugin(dir_path: Path) -> dict:
             "title": meta.get("title", name),
             "description": meta.get("description", ""),
             "version": meta.get("version", ""),
+            "group": meta.get("group", ""),
+            "icon": meta.get("icon", ""),
         }
         # mount_all: 插件接管 /apps/<name>/ 下所有路径（用于子进程托管 + 反向代理类插件）
         entry["all_paths"] = bool(meta.get("mount_all"))

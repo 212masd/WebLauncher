@@ -21,3 +21,8 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# 工具箱运行时数据（回收站/审计/报告）
+data/
+# 改动前的 .bak 原件备份（保留在工作区，不进版本库）
+*.bak_2026*

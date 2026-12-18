@@ -103,10 +103,21 @@ WebLauncher/
 - API 挂载在 `/apps/<名字>/api/...`，前端页面在 `/apps/<名字>/`
 
 **2. 子进程托管插件**（把现有独立应用挂进来，零代码修改）—— 参考 `apps/01manager/`、`apps/bbdown/`、`apps/repo-launcher/`：
-- `plugin.py` 声明 `META`（含 `mount_all: True`）+ 应用文件路径与端口，用 `spawn.AppManager` 托管子进程
+- `plugin.py` 声明 `META`（含 `mount_all: True`、`group: "legacy"`）+ 应用文件路径与端口，用 `spawn.AppManager` 托管子进程
 - 落地页 `/apps/<名字>/`（启动/停止按钮 + iframe 嵌入），控制接口 `ctrl/{status,start,stop}`，应用本体代理在 `/apps/<名字>/app/...`
 - 适配层自动注入 fetch/XHR 路径补丁 + `<base>`，旧应用里根绝对路径的请求会自动落到代理前缀下
 - 共享适配层源码在 `apps/_shared/spawn.py`（`_` 开头目录不作为插件扫描）
+
+**3. 工具箱插件**（`apps/toolbox-*`）—— 全部**进程内**，不开监听端口、不起常驻子进程，
+公共安全底座在 `apps/_toolbox/core.py`（登录态校验、路径闸、预览-令牌-执行、回收站、审计、后台作业）。
+详见 [工具箱说明.md](工具箱说明.md)。
+
+### 端口收编（v2.1）
+
+托管型插件的子进程**只允许绑本机回环**：`apps/_shared/run_guarded.py` 在目标脚本启动前给
+`socket.bind` 打补丁，把 `0.0.0.0` / `::` 的通配绑定强制改成 `127.0.0.1` / `::1`，
+老应用一行代码都不用改。这样局域网里只有 `8765`（带登录）可达，子进程端口只供反向代理使用。
+`/ctrl/status` 会返回 `bind: "127.0.0.1"` 与 `loopback_only: true` 以便核对。
 
 ### 稳健扫描（不狂扫）
 
@@ -121,6 +132,24 @@ WebLauncher/
 双击 启动软件中心.bat        # 自动创建 .venv 并安装依赖
 python run.py               # 或手动运行
 stop_server.bat             # 停止服务
+
+# 插件自检（改完插件先跑这两条，都在 127.0.0.1 临时端口，不占用 8765）
+.venv\Scripts\python.exe tools\selfcheck_plugins.py
+.venv\Scripts\python.exe tools\e2e_toolbox.py
 ```
 
 旧版单文件 `server.py` 保留作参考，不再被任何脚本引用。
+
+---
+
+## 🧰 v2.1 · 工具箱（2026-12-18）
+
+把 `tool-bat` 工具库的 BAT/Python 小工具收进 WebUI，做成同端口的七个原生插件：
+🎬 视频库管家、👁️ 目录监视、🗑️ 批量删除管家、📦 媒体搬家、🧪 BAT 体检与修复、
+🩺 系统体检（端口/启动项/PATH/磁盘）、🔗 链接工坊。
+
+- 全部**进程内**，不开新端口、不起常驻服务；写操作统一校验登录态
+- 破坏性操作统一"预览 → 令牌 → 执行"，删除进回收站可撤销，全程审计
+- 与本次一起完成的**端口收编**：托管插件的老应用子进程被强制只绑 `127.0.0.1`
+
+详细说明见 [工具箱说明.md](工具箱说明.md)。

@@ -21,6 +21,9 @@ import urllib.request
 
 # Windows：新进程组，便于整体终止
 _CREATIONFLAGS = 0x00000200 if os.name == "nt" else 0  # CREATE_NEW_PROCESS_GROUP
+
+# 端口收编：所有被托管的老应用都经 run_guarded.py 启动，强制只绑 127.0.0.1
+_RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_guarded.py")
 _HOP_REQ = {"host", "connection", "content-length", "accept-encoding",
             "transfer-encoding", "upgrade"}
 _HOP_RESP = {"connection", "keep-alive", "transfer-encoding", "content-length"}
@@ -62,6 +65,8 @@ class AppManager:
             "running": running,
             "pid": self.pid,
             "port": self.port,
+            "bind": "127.0.0.1",
+            "loopback_only": True,
             "app_url": None if not running else f"app/",
             "reachable": _port_open(self.port) if running else False,
         }
@@ -70,10 +75,13 @@ class AppManager:
     def start(self) -> dict:
         if self.pid is not None:
             return {**self.status(), "ok": True, "message": "已在运行"}
+        if not os.path.isfile(_RUNNER):
+            return {"running": False, "ok": False,
+                    "message": f"缺少回环启动器：{_RUNNER}"}
         log = open(self.log_file, "ab")
         try:
             self._proc = subprocess.Popen(
-                [sys.executable, self.app_file, *self.args],
+                [sys.executable, _RUNNER, self.app_file, *self.args],
                 cwd=self.cwd, stdout=log, stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL, creationflags=_CREATIONFLAGS,
             )

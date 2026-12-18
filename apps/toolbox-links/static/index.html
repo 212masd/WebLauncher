@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>链接工坊 · toolbox-links</title>
+<style>
+  :root {
+    --bg1: #0b1020; --bg2: #131a33;
+    --card: rgba(255, 255, 255, .06);
+    --card-border: rgba(255, 255, 255, .10);
+    --text: #e8ecf5; --muted: #9aa3c0;
+    --grad: linear-gradient(135deg, #6366f1, #22d3ee);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: linear-gradient(160deg, var(--bg1), var(--bg2));
+    padding: 24px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header.head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  header.head .logo { font-size: 28px; }
+  header.head h1 { font-size: 22px; font-weight: 700; }
+  header.head p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  .grid { display: grid; grid-template-columns: 380px 1fr; gap: 20px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 14px; padding: 18px; backdrop-filter: blur(12px);
+  }
+  .card h2 { font-size: 15px; margin-bottom: 12px; color: #cdd6f4; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; }
+  textarea, input, select {
+    width: 100%; background: rgba(0, 0, 0, .25); color: var(--text);
+    border: 1px solid var(--card-border); border-radius: 10px;
+    padding: 9px 11px; font-size: 13px; font-family: inherit; outline: none;
+  }
+  textarea { resize: vertical; min-height: 110px; line-height: 1.6; }
+  textarea:focus, input:focus, select:focus { border-color: #6366f1; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: none; cursor: pointer; color: #fff; font-size: 13px; font-family: inherit;
+    border-radius: 12px; padding: 10px 14px; transition: opacity .15s, transform .1s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: var(--grad); }
+  .btn.ghost { background: rgba(255,255,255,.08); border: 1px solid var(--card-border); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+  .result-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .stat { color: var(--muted); font-size: 12px; }
+  .list { display: flex; flex-direction: column; gap: 8px; max-height: 460px; overflow-y: auto; }
+  .item {
+    display: flex; gap: 10px; align-items: center; padding: 10px 12px;
+    background: rgba(255,255,255,.05); border-radius: 12px; border: 1px solid var(--card-border);
+  }
+  .item .kw { flex: 0 0 110px; font-size: 12px; color: #22d3ee; word-break: break-all; }
+  .item .url { flex: 1; font-size: 12px; color: var(--text); word-break: break-all; }
+  .item .copy {
+    flex: 0 0 auto; background: rgba(255,255,255,.08); border: 1px solid var(--card-border);
+    color: var(--text); border-radius: 8px; padding: 5px 9px; cursor: pointer; font-size: 12px;
+  }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; font-size: 13px; }
+
+  table.history { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.history th, table.history td { padding: 8px 10px; border-bottom: 1px solid var(--card-border); text-align: left; }
+  table.history th { color: var(--muted); font-weight: 600; }
+  table.history td { word-break: break-all; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%);
+    background: rgba(19, 26, 51, .95); border: 1px solid var(--card-border);
+    color: var(--text); padding: 11px 18px; border-radius: 12px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 99; max-width: 80vw;
+  }
+  #toast.show { opacity: 1; }
+  #toast.err { border-color: #f87171; color: #fca5a5; }
+  #loading {
+    position: fixed; inset: 0; background: rgba(11, 16, 32, .55); display: none;
+    align-items: center; justify-content: center; z-index: 98;
+  }
+  #loading.show { display: flex; }
+  .spinner {
+    width: 34px; height: 34px; border: 3px solid rgba(255,255,255,.15);
+    border-top-color: #22d3ee; border-radius: 50%; animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div class="logo">🔗</div>
+    <div>
+      <h1>链接工坊</h1>
+      <p>关键词生成搜索链接 · 清洗去重 · 导出 txt / url / html · 本机批量打开（单次上限 10 条）</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- 左：输入 -->
+    <div class="card">
+      <h2>① 生成搜索链接</h2>
+      <label>关键词（一行一个，或逗号分隔）</label>
+      <textarea id="keywords" placeholder="例如：&#10;萝莉妈妈&#10;轻小说推荐&#10;Python 教程"></textarea>
+      <div class="row">
+        <div>
+          <label>模板</label>
+          <select id="template"></select>
+        </div>
+        <div>
+          <label>编码</label>
+          <select id="encoding">
+            <option value="url" selected>url（全量编码）</option>
+            <option value="raw">raw（仅空格转 %20）</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>分页页数</label>
+          <input id="pages" type="number" min="1" value="1">
+        </div>
+        <div>
+          <label>起始页</label>
+          <input id="startPage" type="number" min="1" value="1">
+        </div>
+        <div>
+          <label>分页参数名</label>
+          <input id="pageParam" type="text" value="page">
+        </div>
+      </div>
+      <div class="btns">
+        <button class="btn primary" id="btnGen">✨ 生成链接</button>
+      </div>
+
+      <h2 style="margin-top:22px;">② 清洗 / 导出 / 打开</h2>
+      <label>链接清单（一行一个）</label>
+      <textarea id="lines" placeholder="粘贴待清洗的 URL 清单…"></textarea>
+      <div class="btns">
+        <button class="btn ghost" id="btnClean">🧹 清洗去重</button>
+        <button class="btn ghost" id="btnExportTxt">⬇ 导出 TXT</button>
+        <button class="btn ghost" id="btnExportUrl">⬇ 导出 URL</button>
+        <button class="btn ghost" id="btnExportHtml">⬇ 导出 HTML</button>
+        <button class="btn primary" id="btnOpen">🚀 本机打开（≤10）</button>
+      </div>
+    </div>
+
+    <!-- 右：结果 -->
+    <div class="card">
+      <div class="result-toolbar">
+        <h2 style="margin:0;">结果</h2>
+        <span class="stat" id="stat"></span>
+        <span style="flex:1;"></span>
+        <button class="btn ghost" id="btnCopyAll">📋 复制全部</button>
+        <button class="btn ghost" id="btnDownload">💾 下载 TXT</button>
+        <button class="btn ghost" id="btnClear">🗑 清空</button>
+      </div>
+      <div class="list" id="resultList">
+        <div class="empty">生成或清洗后，结果会显示在这里</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史 -->
+  <div class="card" style="margin-top:20px;">
+    <h2>③ 最近记录</h2>
+    <table class="history">
+      <thead><tr><th>时间</th><th>动作</th><th>模板 / 格式</th><th>条数</th><th>文件</th></tr></thead>
+      <tbody id="historyBody"><tr><td colspan="5" style="color:var(--muted);">暂无记录</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="loading"><div class="spinner"></div></div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  var current = [];            // 当前结果 URL 数组
+  var templates = [];
+
+  function $(id) { return document.getElementById(id); }
+
+  function toast(msg, isErr) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.className = "show" + (isErr ? " err" : "");
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(function () { t.className = ""; }, 2600);
+  }
+  function loading(on) { $("loading").className = on ? "show" : ""; }
+
+  function api(method, path, body) {
+    loading(true);
+    var opt = { method: method, headers: { "Content-Type": "application/json" } };
+    if (body !== undefined) opt.body = JSON.stringify(body);
+    return fetch(path, opt).then(function (resp) {
+      if (resp.status === 401) {
+        toast("未登录或会话已过期，请先登录 WebLauncher 控制台", true);
+        throw new Error("401");
+      }
+      return resp.json().then(function (data) {
+        if (!resp.ok) throw new Error(data.detail || ("HTTP " + resp.status));
+        return data;
+      });
+    }).finally(function () { loading(false); });
+  }
+
+  function render() {
+    var list = $("resultList");
+    $("stat").textContent = current.length ? ("共 " + current.length + " 条") : "";
+    if (!current.length) {
+      list.innerHTML = '<div class="empty">生成或清洗后，结果会显示在这里</div>';
+      return;
+    }
+    list.innerHTML = "";
+    current.forEach(function (u, i) {
+      var row = document.createElement("div");
+      row.className = "item";
+      var kw = document.createElement("div");
+      kw.className = "kw";
+      kw.textContent = "#" + (i + 1);
+      var url = document.createElement("div");
+      url.className = "url";
+      url.textContent = u;
+      var cp = document.createElement("button");
+      cp.className = "copy";
+      cp.textContent = "复制";
+      cp.onclick = function () { copyText(u); };
+      row.appendChild(kw); row.appendChild(url); row.appendChild(cp);
+      list.appendChild(row);
+    });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("已复制"); },
+        function () { fallbackCopy(text); });
+    } else { fallbackCopy(text); }
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("已复制"); } catch (e) { toast("复制失败", true); }
+    document.body.removeChild(ta);
+  }
+
+  function refreshHistory() {
+    api("GET", "api/history?limit=20").then(function (data) {
+      var rows = data.records || [];
+      var tb = $("historyBody");
+      if (!rows.length) {
+        tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">暂无记录</td></tr>';
+        return;
+      }
+      tb.innerHTML = "";
+      rows.forEach(function (r) {
+        var tr = document.createElement("tr");
+        [r.ts, r.action, r.template, r.count, r.filename || "—"].forEach(function (v) {
+          var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+    }).catch(function () { /* 历史加载失败不打断主流程 */ });
+  }
+
+  // 模板下拉
+  api("GET", "api/templates").then(function (data) {
+    templates = data.templates || [];
+    var sel = $("template");
+    sel.innerHTML = "";
+    templates.forEach(function (t) {
+      var op = document.createElement("option");
+      op.value = t.id; op.textContent = t.title;
+      sel.appendChild(op);
+    });
+  }).catch(function () { toast("模板加载失败", true); });
+
+  $("btnGen").onclick = function () {
+    var body = {
+      keywords: $("keywords").value,
+      template: $("template").value,
+      encoding: $("encoding").value,
+      pages: parseInt($("pages").value, 10) || 1,
+      start_page: parseInt($("startPage").value, 10) || 1,
+      page_param: $("pageParam").value || "page"
+    };
+    api("POST", "api/gen", body).then(function (res) {
+      current = res.items.map(function (it) { return it.url; });
+      render();
+      toast("已生成 " + res.count + " 条链接");
+      refreshHistory();
+    }).catch(function (e) { if (e.message !== "401") toast(e.message, true); });
+  };
+
+  $("btnClean").onclick = function () {
+    api("POST", "api/clean", { lines: $("lines").value }).then(function (res) {
+      current = res.lines;
+      render();
+      toast("清洗完成：" + res.before + " → " + res.after +
+        "（去重 " + res.duplicates + "，非 http(s) " + res.dropped_non_http +
+        "，去跟踪参数 " + res.tracking_stripped + "）");
+    }).catch(function (e) { if (e.message !== "401") toast(e.message, true); });
+  };
+
+  function exportAs(fmt) {
+    var lines = current.length ? current : $("lines").value.split(/\r?\n/).filter(function (s) { return s.trim(); });
+    if (!lines.length) { toast("清单为空，先生成或清洗", true); return; }
+    api("POST", "api/export", { lines: lines.join("\n"), name: "links", format: fmt })
+      .then(function (res) {
+        toast("已导出 " + res.format + "：" + res.path + "（" + res.bytes + " 字节）");
+        refreshHistory();
+      }).catch(function (e) { if (e.message !== "401") toast(e.message, true); });
+  }
+  $("btnExportTxt").onclick = function () { exportAs("txt"); };
+  $("btnExportUrl").onclick = function () { exportAs("url"); };
+  $("btnExportHtml").onclick = function () { exportAs("html"); };
+
+  $("btnOpen").onclick = function () {
+    var lines = current.length ? current : $("lines").value.split(/\r?\n/).filter(function (s) { return s.trim(); });
+    if (!lines.length) { toast("清单为空", true); return; }
+    if (lines.length > 10) { toast("单次最多 10 条，当前 " + lines.length + " 条，请拆分", true); return; }
+    if (!window.confirm("确认在本机浏览器打开 " + lines.length + " 个链接？")) return;
+    api("POST", "api/open", { lines: lines.join("\n"), confirm: "确认打开" })
+      .then(function (res) {
+        toast("已打开 " + res.opened + "/" + res.total + " 条" +
+          (res.errors.length ? "，有 " + res.errors.length + " 条失败" : ""));
+        refreshHistory();
+      }).catch(function (e) { if (e.message !== "401") toast(e.message, true); });
+  };
+
+  $("btnCopyAll").onclick = function () {
+    if (!current.length) { toast("没有可复制的内容", true); return; }
+    copyText(current.join("\n"));
+  };
+  $("btnDownload").onclick = function () {
+    if (!current.length) { toast("没有可下载的内容", true); return; }
+    var blob = new Blob([current.join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "links_" + Date.now() + ".txt";
+    a.click(); URL.revokeObjectURL(a.href);
+    toast("TXT 已开始下载");
+  };
+  $("btnClear").onclick = function () { current = []; render(); };
+
+  refreshHistory();
+})();
+</script>
+</body>
+</html>

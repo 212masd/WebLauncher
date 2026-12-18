@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📦 媒体搬家 / 目录归位</title>
+<style>
+  :root{
+    --bg1:#0b1020; --bg2:#131a33; --card:rgba(255,255,255,.06);
+    --card-border:rgba(255,255,255,.10); --text:#e8ecf5; --muted:#9aa5c4;
+    --pri:#6366f1; --cyan:#22d3ee; --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh; color:var(--text); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    background:linear-gradient(160deg,var(--bg1) 0%,var(--bg2) 100%);
+    padding:24px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  header{display:flex;align-items:baseline;gap:12px;margin-bottom:18px}
+  header h1{font-size:22px;font-weight:700}
+  header .sub{color:var(--muted);font-size:13px}
+  .card{
+    background:var(--card); border:1px solid var(--card-border); border-radius:var(--radius);
+    padding:18px 20px; margin-bottom:18px; backdrop-filter:blur(10px);
+  }
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  input,select{
+    width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--card-border);
+    background:rgba(11,16,32,.55);color:var(--text);font-size:14px;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--pri)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button{
+    border:none;cursor:pointer;border-radius:12px;padding:10px 18px;font-size:14px;font-weight:600;
+    color:#fff;background:linear-gradient(135deg,var(--pri),var(--cyan));transition:opacity .15s,transform .1s;
+  }
+  button:hover{opacity:.9} button:active{transform:scale(.97)}
+  button.ghost{background:rgba(255,255,255,.08);border:1px solid var(--card-border)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  .stats{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0}
+  .stat{background:rgba(255,255,255,.05);border-radius:12px;padding:10px 16px}
+  .stat b{font-size:18px;display:block} .stat span{font-size:12px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+  td.src,td.dst{font-family:Consolas,monospace;word-break:break-all}
+  .tag{display:inline-block;padding:2px 9px;border-radius:8px;font-size:12px}
+  .tag.move{background:rgba(34,211,238,.18)} .tag.copy{background:rgba(99,102,241,.22)}
+  .tag.rename{background:rgba(250,204,21,.18)} .tag.overwrite{background:rgba(244,63,94,.2)}
+  .tag.skip{background:rgba(148,163,184,.2)}
+  .bar{height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pri),var(--cyan));width:0%}
+  .progress{color:var(--muted);font-size:12px;margin-top:6px}
+  .toast{
+    position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:99;
+    background:rgba(19,26,51,.95);border:1px solid var(--card-border);border-radius:12px;
+    padding:12px 18px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.4);display:none;
+  }
+  .toast.err{border-color:rgba(244,63,94,.5)}
+  .undo-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .undo-item .meta{font-size:12px;color:var(--muted)}
+  .muted{color:var(--muted);font-size:12px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📦 媒体搬家 / 目录归位</h1>
+    <span class="sub">预览 → 执行 → 撤销，冲突可备份不丢文件</span>
+  </header>
+
+  <!-- 参数面板 -->
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label>源目录（要整理的位置）</label>
+        <input id="sourceRoot" list="dirList" placeholder="例如 D:\exe\桌面宠物">
+      </div>
+      <div>
+        <label>目标目录（归位到哪里）</label>
+        <input id="targetRoot" list="dirList" placeholder="例如 D:\222\媒体搬家">
+      </div>
+      <div>
+        <label>操作方式</label>
+        <select id="mode">
+          <option value="move">移动（搬走源文件）</option>
+          <option value="copy">复制（保留源文件）</option>
+        </select>
+      </div>
+      <div>
+        <label>归位布局</label>
+        <select id="layout"></select>
+      </div>
+      <div>
+        <label>冲突策略（目标已有同名文件）</label>
+        <select id="conflict"></select>
+      </div>
+      <div>
+        <label>扩展名过滤（逗号分隔，留空为全部）</label>
+        <input id="exts" placeholder="mp4, jpg, png, zip">
+      </div>
+      <div>
+        <label>最小文件大小（MB，0 为不限）</label>
+        <input id="minSize" type="number" min="0" step="0.1" value="0">
+      </div>
+      <div>
+        <label>最多扫描文件数</label>
+        <input id="maxFiles" type="number" min="1" step="1" value="200000">
+      </div>
+    </div>
+    <datalist id="dirList"></datalist>
+    <div class="btn-row">
+      <button id="btnPreview" onclick="doPreview()">🔍 预览搬家计划</button>
+      <button id="btnSavePolicy" class="ghost" onclick="savePolicy()">💾 记住当前策略</button>
+      <span class="muted">预览不改动磁盘；确认计划后再点执行。</span>
+    </div>
+  </div>
+
+  <!-- 计划与执行 -->
+  <div class="card" id="planCard" style="display:none">
+    <div class="stats" id="statsBox"></div>
+    <div style="overflow:auto;max-height:340px">
+      <table>
+        <thead><tr><th>状态</th><th>源文件</th><th>目标位置</th><th>大小</th><th>分类</th></tr></thead>
+        <tbody id="planBody"></tbody>
+      </table>
+    </div>
+    <div class="btn-row">
+      <button id="btnApply" onclick="doApply()">▶️ 执行搬家</button>
+      <span id="jobBox"></span>
+      <div class="bar"><i id="jobBar"></i></div>
+      <div class="progress" id="jobProgress"></div>
+    </div>
+  </div>
+
+  <!-- 撤销记录 -->
+  <div class="card">
+    <h3 style="font-size:15px;margin-bottom:10px">🗂 可撤销记录</h3>
+    <div id="undoList" class="muted">暂无记录。</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var STATE = { token: "", plan: null, polling: null };
+
+function $(id){ return document.getElementById(id); }
+
+function toast(msg, isErr){
+  var t = $("toast");
+  t.textContent = msg;
+  t.className = "toast" + (isErr ? " err" : "");
+  t.style.display = "block";
+  clearTimeout(t._h);
+  t._h = setTimeout(function(){ t.style.display = "none"; }, 2600);
+}
+
+function setLoading(btn, on, text){
+  btn.disabled = on;
+  if(on) btn.dataset._txt = btn.textContent;
+  btn.textContent = on ? (text || "处理中…") : btn.dataset._txt;
+}
+
+async function api(path, opts){
+  opts = opts || {};
+  var resp = await fetch("api/" + path, {
+    method: opts.method || "GET",
+    headers: {"Content-Type": "application/json"},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if(resp.status === 401){
+    toast("未登录或会话已过期，请先登录 WebLauncher 控制台", true);
+    throw new Error("401");
+  }
+  var data = await resp.json().catch(function(){ return {}; });
+  if(!resp.ok){
+    toast((data.detail || "请求失败") + "（HTTP " + resp.status + "）", true);
+    throw new Error(data.detail || resp.status);
+  }
+  return data;
+}
+
+function collectForm(){
+  return {
+    source_root: $("sourceRoot").value.trim(),
+    target_root: $("targetRoot").value.trim(),
+    mode: $("mode").value,
+    layout: $("layout").value,
+    conflict: $("conflict").value,
+    exts: $("exts").value.trim(),
+    min_size_mb: parseFloat($("minSize").value) || 0,
+    max_files: parseInt($("maxFiles").value, 10) || 200000,
+  };
+}
+
+function fillForm(p){
+  if(!p) return;
+  if(p.source_root) $("sourceRoot").value = p.source_root;
+  if(p.target_root) $("targetRoot").value = p.target_root;
+  if(p.mode) $("mode").value = p.mode;
+  if(p.layout) $("layout").value = p.layout;
+  if(p.conflict) $("conflict").value = p.conflict;
+  if(p.exts !== undefined) $("exts").value = Array.isArray(p.exts) ? p.exts.join(", ") : (p.exts || "");
+  if(p.min_size_mb !== undefined) $("minSize").value = p.min_size_mb;
+  if(p.max_files !== undefined) $("maxFiles").value = p.max_files;
+}
+
+var ACTION_LABEL = {move:"移动", copy:"复制", rename:"重名改名", overwrite:"覆盖备份", skip:"跳过"};
+
+function renderPlan(plan){
+  STATE.plan = plan; STATE.token = plan.token;
+  $("planCard").style.display = "";
+  var s = plan.stats;
+  $("statsBox").innerHTML =
+    '<div class="stat"><b>' + s.planned + '</b><span>将处理</span></div>' +
+    '<div class="stat"><b>' + s.skipped + '</b><span>跳过</span></div>' +
+    '<div class="stat"><b>' + s.conflicts + '</b><span>冲突</span></div>' +
+    '<div class="stat"><b>' + humanSize(s.total_bytes) + '</b><span>总大小</span></div>' +
+    '<div class="stat"><b>' + s.scanned + '</b><span>已扫描' + (s.truncated ? "（已截断）" : "") + '</span></div>';
+  var body = $("planBody"); body.innerHTML = "";
+  plan.items.forEach(function(it){
+    var tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td><span class="tag ' + it.action + '">' + (ACTION_LABEL[it.action] || it.action) + '</span></td>' +
+      '<td class="src">' + esc(it.src) + '</td>' +
+      '<td class="dst">' + esc(it.dst) + '</td>' +
+      '<td>' + humanSize(it.size) + '</td>' +
+      '<td>' + esc(it.category || "") + '</td>';
+    body.appendChild(tr);
+  });
+}
+
+function humanSize(n){
+  n = Number(n) || 0;
+  var u = ["B","KB","MB","GB","TB"], i = 0;
+  while(n >= 1024 && i < u.length - 1){ n /= 1024; i++; }
+  return (i === 0 ? Math.round(n) : n.toFixed(1)) + " " + u[i];
+}
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+async function doPreview(){
+  var f = collectForm();
+  if(!f.source_root || !f.target_root){ toast("请先填写源目录与目标目录", true); return; }
+  setLoading($("btnPreview"), true, "扫描中…");
+  try{
+    var plan = await api("preview", {method:"POST", body:f});
+    renderPlan(plan);
+    toast("预览完成：将处理 " + plan.stats.planned + " 项");
+  } finally { setLoading($("btnPreview"), false); }
+}
+
+async function doApply(){
+  if(!STATE.token){ toast("请先预览生成计划", true); return; }
+  setLoading($("btnApply"), true, "执行中…");
+  try{
+    var res = await api("apply", {method:"POST", body:{token:STATE.token}});
+    pollJob(res.job_id);
+  } finally { setLoading($("btnApply"), false); }
+}
+
+function pollJob(jobId){
+  if(STATE.polling) clearInterval(STATE.polling);
+  STATE.polling = setInterval(async function(){
+    var j = await api("job/" + jobId);
+    $("jobBox").textContent = "作业 " + j.id + " · " + j.state;
+    var pct = j.total ? Math.min(100, j.done * 100 / j.total) : 0;
+    $("jobBar").style.width = pct + "%";
+    $("jobProgress").textContent = j.message + "（" + j.done + " / " + j.total + "）";
+    if(j.state === "done" || j.state === "error" || j.state === "cancelled"){
+      clearInterval(STATE.polling); STATE.polling = null;
+      if(j.state === "done"){
+        var r = j.result || {};
+        toast("执行完成：成功 " + r.done + "，失败 " + r.failed + "，跳过 " + r.skipped);
+        loadUndoList();
+      } else if(j.state === "error"){
+        toast("作业出错：" + (j.error || ""), true);
+      }
+    }
+  }, 1000);
+}
+
+async function loadUndoList(){
+  var data = await api("undo-list");
+  var box = $("undoList");
+  if(!data.records.length){ box.className = "muted"; box.textContent = "暂无记录。"; return; }
+  box.className = ""; box.innerHTML = "";
+  data.records.forEach(function(rec){
+    var div = document.createElement("div"); div.className = "undo-item";
+    var left = document.createElement("div");
+    left.innerHTML = '<div>#' + esc(rec.record_id.slice(-10)) + ' · ' +
+      (rec.mode === "copy" ? "复制" : "移动") + ' · ' + rec.count + ' 项</div>' +
+      '<div class="meta">' + esc(rec.ts) + (rec.restored ? " · 已撤销" : "") + '</div>';
+    var btn = document.createElement("button");
+    btn.className = "ghost"; btn.textContent = "↩️ 撤销";
+    btn.disabled = rec.restored;
+    btn.onclick = function(){ undoOne(rec.record_id); };
+    div.appendChild(left); div.appendChild(btn); box.appendChild(div);
+  });
+}
+
+async function undoOne(rid){
+  if(!confirm("确认撤销这条记录？文件会移回原位（复制的副本进回收站）。")) return;
+  try{
+    var res = await api("undo", {method:"POST", body:{record_id:rid}});
+    if(res.ok){ toast("撤销完成：还原 " + res.restored + "，跳过 " + res.skipped); }
+    loadUndoList();
+  } catch(e){ /* 提示已由 api 抛出 */ }
+}
+
+async function savePolicy(){
+  var f = collectForm();
+  try{
+    await api("save-policy", {method:"POST", body:{policy:f}});
+    toast("策略已记住，下次打开自动回填");
+  } catch(e){}
+}
+
+async function init(){
+  var env = await api("env");
+  var selL = $("layout"), selC = $("conflict");
+  env.layouts.forEach(function(l){
+    var o = document.createElement("option"); o.value = l.id; o.textContent = l.name + "（" + l.hint + "）";
+    selL.appendChild(o);
+  });
+  env.conflicts.forEach(function(c){
+    var o = document.createElement("option"); o.value = c.id; o.textContent = c.name + "（" + c.hint + "）";
+    selC.appendChild(o);
+  });
+  try{
+    var pick = await api("pick-dirs");
+    var dl = $("dirList");
+    (pick.scan_roots || []).concat(pick.suggestions || []).forEach(function(d){
+      var o = document.createElement("option"); o.value = d; dl.appendChild(o);
+    });
+  } catch(e){}
+  fillForm(env.last_policy);
+  loadUndoList();
+}
+
+init().catch(function(e){ toast("初始化失败：" + e.message, true); });
+</script>
+</body>
+</html>

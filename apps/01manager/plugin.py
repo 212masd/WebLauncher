@@ -9,9 +9,10 @@
 import sys
 from pathlib import Path
 
-_HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(_HERE))
-import spawn  # noqa: E402
+_SHARED = Path(__file__).resolve().parents[1] / "_shared"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+import spawn  # noqa: E402  ← 共享适配层（apps/_shared/spawn.py，端口收编版）
 from fastapi import Request  # noqa: E402
 
 APP_FILE = r"D:\WebLauncher\apps\app\01Manager\魔王城局域网遥控终端_全能增强版v2.py"
@@ -20,8 +21,9 @@ NAME = "01manager"
 
 META = {
     "title": "魔王城遥控终端",
-    "description": "局域网文件/BAT 任务遥控（原 01Manager，子进程托管 + 反向代理）",
-    "version": "1.0.0",
+    "description": "局域网文件/BAT 任务遥控（原 01Manager，子进程仅 127.0.0.1 + 反向代理）",
+    "version": "1.1.0",
+    "group": "legacy",
     "mount_all": True,
 }
 

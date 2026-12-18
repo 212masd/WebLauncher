@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAT 格式体检与修复</title>
+<style>
+  :root {
+    --bg-1: #0b1020;
+    --bg-2: #131a33;
+    --card: rgba(255, 255, 255, .06);
+    --card-border: rgba(255, 255, 255, .10);
+    --text: #e8ecf8;
+    --text-dim: #9aa4c7;
+    --indigo: #6366f1;
+    --cyan: #22d3ee;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --gray: #8b93b0;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 100%);
+    color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+    padding: 22px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  header h1 { font-size: 22px; letter-spacing: .5px; }
+  header p { color: var(--text-dim); margin-top: 6px; font-size: 13px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-top: 18px;
+    backdrop-filter: blur(10px);
+  }
+  .card h2 { font-size: 15px; margin-bottom: 14px; color: #dbe3ff; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  label { font-size: 13px; color: var(--text-dim); }
+  input[type=text], input[type=number] {
+    background: rgba(0,0,0,.28);
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    color: var(--text);
+    padding: 9px 12px;
+    font-size: 13px;
+    outline: none;
+  }
+  input[type=text] { flex: 1 1 320px; }
+  input[type=number] { width: 110px; }
+  input:focus { border-color: var(--indigo); }
+  .check { display: inline-flex; align-items: center; gap: 6px; color: var(--text-dim); font-size: 13px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  button {
+    border: none;
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 13px;
+    color: #fff;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--indigo), var(--cyan));
+    transition: opacity .15s, transform .1s;
+  }
+  button:hover { opacity: .9; }
+  button:active { transform: scale(.98); }
+  button.ghost {
+    background: rgba(255,255,255,.08);
+    border: 1px solid var(--card-border);
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .stats { display: flex; flex-wrap: wrap; gap: 14px; }
+  .stat { background: rgba(0,0,0,.22); border-radius: 12px; padding: 12px 16px; min-width: 110px; }
+  .stat .num { font-size: 22px; font-weight: 700; }
+  .stat .lab { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip {
+    font-size: 12px; border-radius: 999px; padding: 5px 12px;
+    background: rgba(255,255,255,.08); color: var(--text-dim);
+  }
+  .tag {
+    display: inline-block; font-size: 11px; border-radius: 8px;
+    padding: 3px 9px; margin: 2px 4px 2px 0; font-family: Consolas, monospace;
+  }
+  .tag.danger { background: rgba(248,113,113,.16); color: var(--red); border: 1px solid rgba(248,113,113,.35); }
+  .tag.fix    { background: rgba(251,191,36,.14); color: var(--yellow); border: 1px solid rgba(251,191,36,.32); }
+  .tag.hint   { background: rgba(139,147,176,.14); color: var(--gray); border: 1px solid rgba(139,147,176,.30); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid rgba(255,255,255,.07); vertical-align: top; }
+  th { color: var(--text-dim); font-weight: 600; }
+  td.path { font-family: Consolas, monospace; word-break: break-all; }
+  .danger-snip { color: var(--red); font-family: Consolas, monospace; font-size: 12px; }
+  .plan-item {
+    background: rgba(0,0,0,.22); border-radius: 12px; padding: 12px 14px; margin-top: 10px;
+  }
+  .plan-item .p-path { font-family: Consolas, monospace; font-size: 12.5px; word-break: break-all; }
+  .plan-item .p-diff { margin-top: 8px; color: var(--text-dim); font-size: 12px; }
+  .muted { color: var(--text-dim); font-size: 12px; }
+  #toast-box { position: fixed; top: 18px; right: 18px; z-index: 99; display: flex; flex-direction: column; gap: 10px; }
+  .toast {
+    border-radius: 12px; padding: 12px 16px; font-size: 13px; max-width: 340px;
+    background: rgba(19,26,51,.95); border: 1px solid var(--card-border);
+    box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  }
+  .toast.ok { border-left: 3px solid var(--cyan); }
+  .toast.warn { border-left: 3px solid var(--yellow); }
+  .toast.err { border-left: 3px solid var(--red); }
+  #loading {
+    position: fixed; inset: 0; background: rgba(11,16,32,.55); z-index: 90;
+    display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+  }
+  #loading.show { display: flex; }
+  .spinner {
+    width: 38px; height: 38px; border: 3px solid rgba(255,255,255,.15);
+    border-top-color: var(--cyan); border-radius: 50%; animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🧪 BAT 格式体检与修复</h1>
+    <p>静态解析 .bat / .cmd，不执行脚本；先体检、再预览可修项、确认后可逆写回，危险命令只告警不改。</p>
+  </header>
+
+  <div class="card">
+    <h2>扫描配置</h2>
+    <div class="row">
+      <label>根目录</label>
+      <input type="text" id="root" placeholder="例如 D:\b战\BBDown_1.6.3_1080p\core\tool-bat">
+      <label>上限</label>
+      <input type="number" id="maxFiles" value="3000" min="1" max="200000">
+      <label class="check"><input type="checkbox" id="includeCmd" checked> 检测危险命令</label>
+    </div>
+    <div class="btns">
+      <button id="btnScan">🔍 开始体检</button>
+      <button id="btnPreview" class="ghost">📋 预览修复计划</button>
+      <button id="btnApply" class="ghost" disabled>✅ 应用修复（先备份）</button>
+      <button id="btnExport" class="ghost">📄 导出报告</button>
+      <button id="btnReload" class="ghost">↩ 加载缓存摘要</button>
+    </div>
+  </div>
+
+  <div class="card" id="summaryCard">
+    <h2>体检摘要</h2>
+    <div id="summaryBody" class="muted">尚未扫描。点击「开始体检」后在这里查看汇总。</div>
+  </div>
+
+  <div class="card" id="planCard">
+    <h2>修复计划（dry-run，不写盘）</h2>
+    <div id="planBody" class="muted">预览修复后，可自动修复的项会列在这里；DANGEROUS 项不会进入计划。</div>
+  </div>
+
+  <div class="card">
+    <h2>文件明细</h2>
+    <div style="overflow-x:auto">
+      <table id="fileTable">
+        <thead>
+          <tr><th>路径</th><th>大小</th><th>编码</th><th>换行</th><th>问题码</th><th>危险命令</th></tr>
+        </thead>
+        <tbody id="fileBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="toast-box"></div>
+<div id="loading"><div class="spinner"></div><div class="muted">处理中，请稍候…</div></div>
+
+<script>
+(function () {
+  "use strict";
+  var state = {
+    lastScan: null,
+    token: "",
+    plan: []
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function toast(msg, kind) {
+    var box = $("toast-box");
+    var el = document.createElement("div");
+    el.className = "toast " + (kind || "ok");
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(function () { el.remove(); }, 3600);
+  }
+
+  function setLoading(on) { $("loading").classList.toggle("show", on); }
+
+  function tagClass(code) {
+    if (code === "DANGEROUS") return "danger";
+    if (["LF_ONLY","HAS_BOM","NON_ASCII_NO_CHCP","ENCODING_MIX","LONG_LINE"].indexOf(code) >= 0) return "fix";
+    return "hint";
+  }
+
+  function issueTags(issues) {
+    return issues.map(function (c) {
+      return '<span class="tag ' + tagClass(c) + '">' + c + "</span>";
+    }).join("");
+  }
+
+  function api(path, options) {
+    return fetch("api/" + path, Object.assign({
+      method: "POST",
+      headers: { "Content-Type": "application/json" }
+    }, options)).then(function (resp) {
+      if (resp.status === 401) {
+        return resp.json().catch(function () { return {}; }).then(function (j) {
+          throw { status: 401, detail: j.detail || "未登录或会话已过期" };
+        });
+      }
+      if (!resp.ok) {
+        return resp.json().catch(function () { return {}; }).then(function (j) {
+          throw { status: resp.status, detail: j.detail || ("请求失败 " + resp.status) };
+        });
+      }
+      return resp.json();
+    });
+  }
+
+  function readConfig() {
+    return {
+      root: $("root").value.trim(),
+      max_files: parseInt($("maxFiles").value, 10) || 3000,
+      include_cmd: $("includeCmd").checked
+    };
+  }
+
+  function renderSummary(summary) {
+    if (!summary) { $("summaryBody").textContent = "暂无缓存摘要。"; return; }
+    var html = '<div class="stats">';
+    html += '<div class="stat"><div class="num">' + summary.total + '</div><div class="lab">文件总数</div></div>';
+    html += '<div class="stat"><div class="num">' + summary.clean + '</div><div class="lab">合规</div></div>';
+    html += '<div class="stat"><div class="num">' + summary.with_issues + '</div><div class="lab">有问题</div></div>';
+    html += '<div class="stat"><div class="num" style="color:var(--red)">' + summary.dangerous_files + '</div><div class="lab">危险命令</div></div>';
+    html += "</div>";
+    var codes = summary.by_code || {};
+    var names = Object.keys(codes);
+    if (names.length) {
+      html += '<div class="chips">';
+      names.sort(function (a, b) { return codes[b] - codes[a]; }).forEach(function (c) {
+        html += '<span class="chip">' + c + '：' + codes[c] + "</span>";
+      });
+      html += "</div>";
+    }
+    $("summaryBody").innerHTML = html;
+  }
+
+  function renderFiles(files) {
+    var body = $("fileBody");
+    if (!files || !files.length) { body.innerHTML = '<tr><td colspan="6" class="muted">无文件</td></tr>'; return; }
+    body.innerHTML = files.map(function (f) {
+      var snip = (f.dangerous_hits || []).map(function (s) {
+        return '<div class="danger-snip">⚠ ' + s.replace(/</g, "&lt;") + "</div>";
+      }).join("");
+      return "<tr>" +
+        '<td class="path">' + f.path + "</td>" +
+        "<td>" + f.size + "</td>" +
+        "<td>" + f.encoding + "</td>" +
+        "<td>" + f.line_ending + "</td>" +
+        "<td>" + issueTags(f.issues) + "</td>" +
+        "<td>" + snip + "</td>" +
+      "</tr>";
+    }).join("");
+  }
+
+  function renderPlan(plan, skippedDangerous) {
+    state.plan = plan || [];
+    if (!state.plan.length) {
+      $("planBody").innerHTML = '<span class="muted">没有可自动修复的项。</span>';
+      $("btnApply").disabled = true;
+      return;
+    }
+    var html = '<div class="muted">共 ' + state.plan.length + ' 个文件可自动修复；写盘前会先备份为 <code>.bak_时间戳</code>。</div>';
+    html += state.plan.map(function (item) {
+      var diff = item.diff.map(function (d) { return "· " + d.detail; }).join("<br>");
+      return '<div class="plan-item">' +
+        '<div class="p-path">' + item.path + "</div>" +
+        '<div class="p-diff">' + diff + "</div>" +
+      "</div>";
+    }).join("");
+    if (skippedDangerous && skippedDangerous.length) {
+      html += '<div class="muted" style="margin-top:10px;color:var(--red)">以下危险命令文件已跳过，不会被改动：</div>';
+      html += skippedDangerous.map(function (p) {
+        return '<div class="danger-snip">⛔ ' + p + "</div>";
+      }).join("");
+    }
+    $("planBody").innerHTML = html;
+    $("btnApply").disabled = false;
+  }
+
+  // ------------------------------------------------------------ 事件
+  $("btnScan").addEventListener("click", function () {
+    var cfg = readConfig();
+    if (!cfg.root) { toast("请先填写根目录绝对路径", "warn"); return; }
+    setLoading(true);
+    api("scan", { body: JSON.stringify(cfg) })
+      .then(function (res) {
+        state.lastScan = res;
+        renderSummary(res.summary);
+        renderFiles(res.files);
+        toast("体检完成：" + res.summary.total + " 个文件", "ok");
+      })
+      .catch(function (e) { toast(e.detail || "扫描失败", "err"); })
+      .then(function () { setLoading(false); });
+  });
+
+  $("btnPreview").addEventListener("click", function () {
+    var cfg = readConfig();
+    if (!cfg.root) { toast("请先填写根目录绝对路径", "warn"); return; }
+    setLoading(true);
+    api("preview-fix", { body: JSON.stringify({ root: cfg.root }) })
+      .then(function (res) {
+        state.token = res.token;
+        renderPlan(res.plan, res.skipped_dangerous);
+        toast("预览完成：" + res.count + " 个可修项", "ok");
+      })
+      .catch(function (e) {
+        if (e.status === 401) toast("🔒 " + e.detail, "warn"); else toast(e.detail, "err");
+      })
+      .then(function () { setLoading(false); });
+  });
+
+  $("btnApply").addEventListener("click", function () {
+    if (!state.token) { toast("请先「预览修复计划」", "warn"); return; }
+    if (!confirm("确认按计划修复？每个文件会先备份为 .bak_时间戳，危险命令项不会被改动。")) return;
+    setLoading(true);
+    api("apply-fix", { body: JSON.stringify({ token: state.token }) })
+      .then(function (res) {
+        toast("修复完成：成功 " + res.fixed + "，失败 " + res.failed, res.failed ? "warn" : "ok");
+        $("btnApply").disabled = true;
+        // 修完重新拉一次缓存摘要
+        return api("sample-report", { method: "GET" }).then(function (c) {
+          if (c && c.summary) { renderSummary(c.summary); renderFiles(c.files); }
+        });
+      })
+      .catch(function (e) {
+        if (e.status === 401) toast("🔒 " + e.detail, "warn"); else toast(e.detail, "err");
+      })
+      .then(function () { setLoading(false); });
+  });
+
+  $("btnExport").addEventListener("click", function () {
+    setLoading(true);
+    api("export", { method: "POST" })
+      .then(function (res) {
+        toast("报告已导出：\n" + res.csv + "\n" + res.md, "ok");
+      })
+      .catch(function (e) {
+        if (e.status === 401) toast("🔒 " + e.detail, "warn"); else toast(e.detail, "err");
+      })
+      .then(function () { setLoading(false); });
+  });
+
+  $("btnReload").addEventListener("click", function () {
+    api("sample-report", { method: "GET" })
+      .then(function (c) {
+        if (c && c.summary) {
+          state.lastScan = c;
+          renderSummary(c.summary);
+          renderFiles(c.files);
+          toast("已加载缓存摘要", "ok");
+        } else {
+          toast("暂无缓存", "warn");
+        }
+      })
+      .catch(function (e) { toast(e.detail, "err"); });
+  });
+
+  // 页面打开即拉一次缓存
+  api("sample-report", { method: "GET" })
+    .then(function (c) {
+      if (c && c.summary) { renderSummary(c.summary); renderFiles(c.files); }
+    }).catch(function () {});
+})();
+</script>
+</body>
+</html>

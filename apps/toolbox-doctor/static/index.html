@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🩺 工具箱医生 · 系统体检</title>
+<style>
+  :root {
+    --bg1: #0b1020;
+    --bg2: #131a33;
+    --card: rgba(255, 255, 255, .06);
+    --card-border: rgba(255, 255, 255, .10);
+    --text: #e8ecf5;
+    --muted: #9aa5c0;
+    --indigo: #6366f1;
+    --cyan: #22d3ee;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --green: #34d399;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    color: var(--text);
+    background: linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 100%);
+    padding: 24px 28px 48px;
+  }
+  header.top {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px; margin-bottom: 20px;
+  }
+  header.top h1 { font-size: 22px; margin: 0; }
+  header.top .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .btn {
+    border: none; cursor: pointer; color: #fff; font-size: 14px;
+    padding: 10px 18px; border-radius: var(--radius);
+    background: linear-gradient(135deg, var(--indigo), var(--cyan));
+    box-shadow: 0 6px 18px rgba(99, 102, 241, .35);
+    transition: transform .12s ease, opacity .12s ease;
+  }
+  .btn:hover { transform: translateY(-1px); opacity: .92; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: var(--radius); padding: 18px 18px 14px;
+    backdrop-filter: blur(10px);
+  }
+  .card h2 {
+    font-size: 15px; margin: 0 0 4px; display: flex; align-items: center;
+    gap: 8px;
+  }
+  .card .meta { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.07); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  td .cmd { color: var(--text); word-break: break-all; }
+  .tag {
+    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    margin: 1px 2px 1px 0; white-space: nowrap;
+  }
+  .tag-red    { background: rgba(248,113,113,.16); color: var(--red); border: 1px solid rgba(248,113,113,.35); }
+  .tag-amber  { background: rgba(251,191,36,.14); color: var(--amber); border: 1px solid rgba(251,191,36,.32); }
+  .tag-green  { background: rgba(52,211,153,.14); color: var(--green); border: 1px solid rgba(52,211,153,.32); }
+  .tag-indigo { background: rgba(99,102,241,.18); color: #c7d2fe; border: 1px solid rgba(99,102,241,.38); }
+  .tag-cyan   { background: rgba(34,211,238,.14); color: #a5f3fc; border: 1px solid rgba(34,211,238,.32); }
+  .conclusions { margin: 0 0 10px; padding: 0; list-style: none; }
+  .conclusions li { font-size: 13px; padding: 4px 0; }
+  .notes { margin-top: 10px; font-size: 12px; color: var(--amber); }
+  .loading { color: var(--muted); font-size: 13px; padding: 12px 0; }
+  .spinner {
+    display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.25); border-top-color: var(--cyan);
+    animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #toast {
+    position: fixed; right: 24px; bottom: 24px; z-index: 99;
+    background: rgba(19,26,51,.95); border: 1px solid var(--card-border);
+    color: var(--text); padding: 12px 16px; border-radius: var(--radius);
+    font-size: 13px; max-width: 360px; display: none;
+    box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  #toast.err { border-color: rgba(248,113,113,.5); color: #fecaca; }
+  .disk-bar { background: rgba(255,255,255,.08); border-radius: 6px; height: 8px; margin-top: 6px; overflow: hidden; }
+  .disk-bar > i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--indigo), var(--cyan)); }
+  .low { color: var(--red); }
+  .scroll { max-height: 340px; overflow-y: auto; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1>🩺 工具箱医生 · 系统体检面板</h1>
+    <div class="sub">只读扫描：监听端口风险标注 ｜ 开机自启项 ｜ PATH 排障 ｜ 磁盘剩余空间 · 全程不改动系统</div>
+  </div>
+  <button class="btn" id="btnExport" disabled>📄 导出体检报告</button>
+</header>
+
+<div class="grid">
+  <!-- 端口 -->
+  <section class="card" id="cardPorts">
+    <h2>🔌 监听端口</h2>
+    <div class="meta" id="portsMeta">加载中…</div>
+    <ul class="conclusions" id="portsRisk"></ul>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>地址</th><th>端口</th><th>PID</th><th>进程</th><th>角色 / 风险</th></tr></thead>
+        <tbody id="portsBody"><tr><td colspan="5" class="loading"><span class="spinner"></span>正在枚举端口…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 启动项 -->
+  <section class="card" id="cardStartup">
+    <h2>🚀 开机自启项</h2>
+    <div class="meta" id="startupMeta">加载中…</div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>名称</th><th>命令 / 路径</th><th>来源</th><th>可疑点</th></tr></thead>
+        <tbody id="startupBody"><tr><td colspan="4" class="loading"><span class="spinner"></span>正在读取自启项…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="notes" id="startupNotes"></div>
+  </section>
+
+  <!-- PATH -->
+  <section class="card" id="cardPath">
+    <h2>🧭 PATH 环境变量</h2>
+    <div class="meta" id="pathMeta">加载中…</div>
+    <ul class="conclusions" id="pathConclusions"></ul>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>路径</th><th>状态</th></tr></thead>
+        <tbody id="pathBody"><tr><td colspan="3" class="loading"><span class="spinner"></span>正在拆分 PATH…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 磁盘 -->
+  <section class="card" id="cardDisk">
+    <h2>💽 磁盘剩余空间</h2>
+    <div class="meta" id="diskMeta">加载中…</div>
+    <div class="scroll" id="diskBody"><div class="loading"><span class="spinner"></span>正在读取磁盘…</div></div>
+  </section>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  var API = "api";
+  var toastEl = document.getElementById("toast");
+
+  function toast(msg, isErr) {
+    toastEl.textContent = msg;
+    toastEl.className = isErr ? "err" : "";
+    toastEl.style.display = "block";
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { toastEl.style.display = "none"; }, 3600);
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function fetchJSON(url, options) {
+    return fetch(url, options).then(function (resp) {
+      if (resp.status === 401) {
+        var e = new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+        e.status = 401;
+        throw e;
+      }
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.json();
+    });
+  }
+
+  // ---------- 端口 ----------
+  function renderPorts(data) {
+    var rows = data.list || [];
+    var sum = data.summary || { total: 0, risky: 0 };
+    document.getElementById("portsMeta").textContent =
+      "共 " + sum.total + " 个监听端口，" + sum.risky + " 个存在外放风险";
+
+    var riskBox = document.getElementById("portsRisk");
+    riskBox.innerHTML = "";
+    rows.filter(function (r) { return r.risk; }).forEach(function (r) {
+      var li = document.createElement("li");
+      li.innerHTML = '<span class="tag tag-red">风险</span> ' + esc(r.addr) +
+        " :" + esc(r.port) + " · " + esc(r.risk) + "（进程 " + esc(r.proc || "?") + "）";
+      riskBox.appendChild(li);
+    });
+
+    var body = document.getElementById("portsBody");
+    body.innerHTML = "";
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5" class="loading">未发现监听端口</td></tr>';
+      return;
+    }
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      var roleTag = r.role
+        ? '<span class="tag ' + (r.role === "旧插件端口" ? "tag-amber" : "tag-indigo") + '">' + esc(r.role) + "</span>"
+        : '<span class="tag tag-cyan">普通</span>';
+      var riskTag = r.risk ? '<span class="tag tag-red">外放</span>' : "";
+      tr.innerHTML =
+        "<td>" + esc(r.addr) + "</td>" +
+        "<td>" + esc(r.port) + "</td>" +
+        "<td>" + esc(r.pid) + "</td>" +
+        "<td>" + esc(r.proc || "?") + "</td>" +
+        "<td>" + roleTag + riskTag + "</td>";
+      body.appendChild(tr);
+    });
+  }
+
+  // ---------- 启动项 ----------
+  function renderStartup(data) {
+    var rows = data.list || [];
+    document.getElementById("startupMeta").textContent =
+      "共 " + (data.count || rows.length) + " 个自启项（只读枚举，未做任何修改）";
+
+    var body = document.getElementById("startupBody");
+    body.innerHTML = "";
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="4" class="loading">未发现自启项</td></tr>';
+    }
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      var suspect = (r.suspect && r.suspect.length)
+        ? r.suspect.map(function (s) { return '<span class="tag tag-red">' + esc(s) + "</span>"; }).join("")
+        : '<span class="tag tag-green">正常</span>';
+      var existTag = r.exists
+        ? '<span class="tag tag-green">存在</span>'
+        : '<span class="tag tag-red">缺失</span>';
+      tr.innerHTML =
+        "<td>" + esc(r.name) + "</td>" +
+        '<td class="cmd">' + esc(r.command) + "</td>" +
+        "<td>" + esc(r.source) + "</td>" +
+        "<td>" + existTag + " " + suspect + "</td>";
+      body.appendChild(tr);
+    });
+
+    var notes = document.getElementById("startupNotes");
+    notes.innerHTML = "";
+    (data.notes || []).forEach(function (n) {
+      notes.innerHTML += "⚠ " + esc(n.source) + "：" + esc(n.error) + "<br>";
+    });
+  }
+
+  // ---------- PATH ----------
+  function renderPath(data) {
+    var items = data.items || [];
+    var sum = data.summary || {};
+    document.getElementById("pathMeta").textContent =
+      "条目 " + sum.entries + " · 重复 " + sum.duplicates +
+      " · 缺失 " + sum.missing + " · 总长度 " + data.total_length + " 字符";
+
+    var box = document.getElementById("pathConclusions");
+    box.innerHTML = "";
+    (data.conclusions || []).forEach(function (c) {
+      var li = document.createElement("li");
+      var cls = c.level === "warn" ? "tag-amber" : "tag-cyan";
+      li.innerHTML = '<span class="tag ' + cls + '">' + (c.level === "warn" ? "提醒" : "提示") + "</span> " + esc(c.text);
+      box.appendChild(li);
+    });
+
+    var body = document.getElementById("pathBody");
+    body.innerHTML = "";
+    items.forEach(function (it) {
+      var tr = document.createElement("tr");
+      var state = [];
+      if (it.duplicate) state.push('<span class="tag tag-amber">重复</span>');
+      if (!it.exists) state.push('<span class="tag tag-red">不存在</span>');
+      if (it.has_cjk || it.has_space) state.push('<span class="tag tag-cyan">中文/空格</span>');
+      if (!state.length) state.push('<span class="tag tag-green">正常</span>');
+      tr.innerHTML =
+        "<td>" + it.index + "</td>" +
+        '<td class="cmd">' + esc(it.raw) + "</td>" +
+        "<td>" + state.join(" ") + "</td>";
+      body.appendChild(tr);
+    });
+    if (data.last_appended) {
+      var div = document.createElement("div");
+      div.className = "notes";
+      div.textContent = "最后追加项：" + data.last_appended;
+      body.appendChild(div);
+    }
+  }
+
+  // ---------- 磁盘 ----------
+  function renderDisk(data) {
+    var rows = data.list || [];
+    var sum = data.summary || {};
+    document.getElementById("diskMeta").textContent =
+      "固定盘 " + sum.drives + " 个，" + sum.low_space + " 个剩余不足 10GB";
+    var box = document.getElementById("diskBody");
+    box.innerHTML = "";
+    rows.forEach(function (r) {
+      var pct = r.total > 0 ? Math.round(r.free * 100 / r.total) : 0;
+      var card = document.createElement("div");
+      card.style.marginBottom = "14px";
+      card.innerHTML =
+        "<div style='display:flex;justify-content:space-between;gap:10px;'>" +
+        "<span>" + esc(r.drive) + (r.warning ? ' <span class="low">⚠ 空间不足</span>' : "") + "</span>" +
+        "<span>" + esc(r.free_human) + " / " + (r.total >= 0 ? esc(fmtSize(r.total)) : "读取失败") + "</span>" +
+        "</div>" +
+        '<div class="disk-bar"><i style="width:' + Math.min(100, pct) + '%"></i></div>';
+      box.appendChild(card);
+    });
+  }
+
+  function fmtSize(n) {
+    return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : Math.round(n / 1024) + " MB";
+  }
+
+  // ---------- 加载 ----------
+  function loadAll() {
+    fetchJSON(API + "/ports").then(renderPorts).catch(function (e) {
+      toast("端口读取失败：" + e.message, true);
+    });
+    fetchJSON(API + "/startup").then(renderStartup).catch(function (e) {
+      toast("启动项读取失败：" + e.message, true);
+    });
+    fetchJSON(API + "/path").then(renderPath).catch(function (e) {
+      toast("PATH 读取失败：" + e.message, true);
+    });
+    fetchJSON(API + "/disk").then(renderDisk).catch(function (e) {
+      toast("磁盘读取失败：" + e.message, true);
+    });
+    document.getElementById("btnExport").disabled = false;
+  }
+
+  document.getElementById("btnExport").addEventListener("click", function () {
+    var btn = this;
+    btn.disabled = true;
+    fetchJSON(API + "/export", { method: "POST" })
+      .then(function (res) {
+        toast("报告已导出：" + res.md);
+        btn.disabled = false;
+      })
+      .catch(function (e) {
+        toast(e.status === 401 ? e.message : "导出失败：" + e.message, true);
+        btn.disabled = false;
+      });
+  });
+
+  loadAll();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎬 视频库管家</title>
+<style>
+  :root{
+    --bg1:#0b1020; --bg2:#131a33;
+    --card:rgba(255,255,255,.06);
+    --card-border:rgba(255,255,255,.10);
+    --text:#e8ecf8; --muted:#9aa5c4;
+    --primary:#6366f1; --accent:#22d3ee;
+    --ok:#34d399; --warn:#fbbf24; --err:#f87171;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    color:var(--text); min-height:100vh;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2));
+    padding:24px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  header h1{font-size:22px;margin-bottom:4px}
+  header p{color:var(--muted);font-size:13px}
+  .tabs{display:flex;gap:8px;margin:18px 0 16px;flex-wrap:wrap}
+  .tab{
+    padding:9px 16px;border-radius:var(--radius);cursor:pointer;
+    background:var(--card);border:1px solid var(--card-border);color:var(--muted);
+    font-size:14px;transition:.15s;
+  }
+  .tab.active{background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;border-color:transparent}
+  .panel{display:none}
+  .panel.active{display:block}
+  .card{
+    background:var(--card);border:1px solid var(--card-border);
+    border-radius:var(--radius);padding:18px;backdrop-filter:blur(10px);margin-bottom:16px;
+  }
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  input,select,textarea{
+    background:rgba(0,0,0,.25);border:1px solid var(--card-border);border-radius:10px;
+    color:var(--text);padding:9px 12px;font-size:14px;width:100%;outline:none;
+  }
+  textarea{min-height:64px;resize:vertical}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+  .field{flex:1;min-width:220px}
+  button{
+    border:none;cursor:pointer;border-radius:10px;padding:10px 18px;font-size:14px;
+    color:#fff;background:linear-gradient(135deg,var(--primary),var(--accent));transition:.15s;
+  }
+  button:hover{opacity:.9}
+  button.ghost{background:var(--card);border:1px solid var(--card-border);color:var(--text)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+  .kpi{background:rgba(255,255,255,.05);border-radius:12px;padding:14px}
+  .kpi .num{font-size:22px;font-weight:700}
+  .kpi .lab{font-size:12px;color:var(--muted);margin-top:4px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,.08)}
+  th{color:var(--muted);font-weight:600}
+  td.src{max-width:340px;word-break:break-all}
+  td.dst{max-width:340px;word-break:break-all;color:var(--accent)}
+  .muted{color:var(--muted);font-size:12px}
+  .tag{display:inline-block;padding:2px 8px;border-radius:8px;font-size:12px;background:rgba(99,102,241,.25)}
+  .result-box{margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.22);font-size:13px;line-height:1.7;word-break:break-all}
+  .toast{
+    position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:99;
+    padding:11px 20px;border-radius:12px;font-size:14px;color:#fff;display:none;
+    background:rgba(20,26,48,.92);border:1px solid var(--card-border);backdrop-filter:blur(8px);
+  }
+  .toast.error{border-color:var(--err);color:var(--err)}
+  .toast.ok{border-color:var(--ok);color:var(--ok)}
+  .progress{height:8px;border-radius:8px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:10px}
+  .progress>div{height:100%;background:linear-gradient(90deg,var(--primary),var(--accent));width:0;transition:.2s}
+  .hidden{display:none}
+  .file-link{color:var(--accent);word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎬 视频库管家 <span class="tag">toolbox-video</span></h1>
+    <p>先预览计划 → 确认令牌 → 后台执行 → 可一键撤销；全程不覆盖、不删除内容。</p>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="scan">📊 扫描概览</div>
+    <div class="tab" data-tab="classify">🏷️ 关键词归类</div>
+    <div class="tab" data-tab="series">📚 系列归拢</div>
+    <div class="tab" data-tab="split">📦 分片打包</div>
+    <div class="tab" data-tab="report">📋 清单与撤销</div>
+  </div>
+
+  <!-- 扫描概览 -->
+  <section class="panel active" id="panel-scan">
+    <div class="card">
+      <div class="row">
+        <div class="field"><label>目标目录（绝对路径）</label><input id="scan-root" placeholder="D:\下载\视频"></div>
+        <div class="field" style="min-width:140px"><label>最大深度</label><input id="scan-depth" type="number" value="12" min="1"></div>
+        <div class="field" style="min-width:160px"><label>扩展名（留空用默认）</label><input id="scan-exts" placeholder="mp4,mkv,avi"></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button id="btn-scan">开始扫描</button>
+      </div>
+      <div class="progress hidden" id="scan-progress"><div></div></div>
+    </div>
+    <div id="scan-result"></div>
+  </section>
+
+  <!-- 关键词归类 -->
+  <section class="panel" id="panel-classify">
+    <div class="card">
+      <div class="row">
+        <div class="field"><label>目标目录（绝对路径）</label><input id="cls-root" placeholder="D:\下载\视频"></div>
+        <div class="field" style="min-width:160px"><label>执行方式</label>
+          <select id="cls-mode"><option value="move">移动</option><option value="copy">复制</option></select>
+        </div>
+      </div>
+      <div class="field" style="margin-top:12px"><label>关键词（逗号 / 空格分隔，命中文件名即归入同名目录）</label>
+        <textarea id="cls-keywords" placeholder="校园, 都市, 复仇"></textarea>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button id="btn-cls-plan">生成归类预览</button>
+      </div>
+    </div>
+    <div id="cls-plan"></div>
+  </section>
+
+  <!-- 系列归拢 -->
+  <section class="panel" id="panel-series">
+    <div class="card">
+      <div class="row">
+        <div class="field"><label>目标目录（绝对路径）</label><input id="ser-root" placeholder="D:\下载\视频"></div>
+        <div class="field" style="min-width:160px"><label>执行方式</label>
+          <select id="ser-mode"><option value="move">移动</option><option value="copy">复制</option></select>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">识别 S01E02 / 第01集 / EP01 / _01_ / 结尾纯数字等集数标记，按系列前缀建目录。</p>
+      <div class="row" style="margin-top:12px">
+        <button id="btn-ser-plan">生成系列归拢预览</button>
+      </div>
+    </div>
+    <div id="ser-plan"></div>
+  </section>
+
+  <!-- 分片打包 -->
+  <section class="panel" id="panel-split">
+    <div class="card">
+      <div class="row">
+        <div class="field"><label>目标目录（绝对路径）</label><input id="spl-root" placeholder="D:\下载\视频"></div>
+        <div class="field" style="min-width:140px"><label>每目录视频数</label><input id="spl-per" type="number" value="20" min="1"></div>
+        <div class="field" style="min-width:160px"><label>执行方式</label>
+          <select id="spl-mode"><option value="move">移动</option><option value="copy">复制</option></select>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">每 N 个视频切进 batch_01、batch_02 … 子目录。</p>
+      <div class="row" style="margin-top:12px">
+        <button id="btn-spl-plan">生成分片预览</button>
+      </div>
+    </div>
+    <div id="spl-plan"></div>
+  </section>
+
+  <!-- 清单与撤销 -->
+  <section class="panel" id="panel-report">
+    <div class="card">
+      <div class="row">
+        <div class="field"><label>目标目录（绝对路径）</label><input id="rep-root" placeholder="D:\下载\视频"></div>
+        <div class="field" style="min-width:160px">
+          <button id="btn-report">生成清单 + 播放列表</button>
+        </div>
+      </div>
+      <div id="rep-result" class="result-box hidden"></div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <h3 style="font-size:15px">撤销记录</h3>
+        <button class="ghost" id="btn-refresh-undo" style="margin-left:auto">刷新</button>
+      </div>
+      <table id="undo-table">
+        <thead><tr><th>时间</th><th>类型</th><th>方式</th><th>条目</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var ENV = {exts: [], roots: []};
+  var currentPlan = null; // {plan_id, token, count}
+
+  // ---------- 通用 ----------
+  function toast(msg, type){
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.className = "toast " + (type || "");
+    t.style.display = "block";
+    setTimeout(function(){ t.style.display = "none"; }, 2600);
+  }
+
+  function api(path, opts){
+    opts = opts || {};
+    opts.headers = Object.assign({"Content-Type": "application/json"}, opts.headers || {});
+    return fetch("api/" + path, opts).then(function(res){
+      if (res.status === 401){ toast("请先登录", "error"); throw new Error("401 未登录"); }
+      return res.json().catch(function(){ return {}; }).then(function(data){
+        if (!res.ok){ toast(data.detail || ("请求失败 " + res.status), "error"); throw new Error(data.detail || "error"); }
+        return data;
+      });
+    });
+  }
+
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  // ---------- 标签页 ----------
+  document.querySelectorAll(".tab").forEach(function(tab){
+    tab.addEventListener("click", function(){
+      document.querySelectorAll(".tab").forEach(function(t){ t.classList.remove("active"); });
+      document.querySelectorAll(".panel").forEach(function(p){ p.classList.remove("active"); });
+      tab.classList.add("active");
+      document.getElementById("panel-" + tab.dataset.tab).classList.add("active");
+    });
+  });
+
+  // ---------- 环境 ----------
+  api("env").then(function(env){
+    ENV = env;
+    if (env.scan_roots && env.scan_roots.length){
+      ["scan-root","cls-root","ser-root","spl-root","rep-root"].forEach(function(id){
+        var el = document.getElementById(id);
+        if (el && !el.value) el.value = env.scan_roots[0];
+      });
+    }
+  }).catch(function(){});
+
+  // ---------- 扫描 ----------
+  document.getElementById("btn-scan").addEventListener("click", function(){
+    var root = document.getElementById("scan-root").value.trim();
+    var exts = document.getElementById("scan-exts").value.trim();
+    var depth = parseInt(document.getElementById("scan-depth").value, 10) || 12;
+    if (!root){ toast("请填写目标目录", "error"); return; }
+    var box = document.getElementById("scan-result");
+    var prog = document.getElementById("scan-progress");
+    prog.classList.remove("hidden");
+    api("scan", {method:"POST", body: JSON.stringify({root:root, exts:exts||null, max_depth:depth})})
+      .then(function(d){
+        prog.classList.add("hidden");
+        renderScan(d);
+      })
+      .catch(function(){ prog.classList.add("hidden"); });
+  });
+
+  function renderScan(d){
+    var h = [];
+    h.push('<div class="kpis">');
+    h.push(kpi(d.video_count, "视频数"));
+    h.push(kpi(d.total_size, "总大小"));
+    h.push(kpi(d.empty_dir_count, "空目录"));
+    h.push(kpi(d.duplicate_name_groups.length, "重名组数"));
+    h.push('</div>');
+
+    h.push('<div class="card"><h3 style="font-size:15px;margin-bottom:6px">按扩展名分布</h3><table><thead><tr><th>扩展名</th><th>数量</th></tr></thead><tbody>');
+    (d.ext_distribution||[]).forEach(function(e){ h.push("<tr><td>"+esc(e.ext)+"</td><td>"+e.count+"</td></tr>"); });
+    h.push("</tbody></table></div>");
+
+    h.push('<div class="card"><h3 style="font-size:15px;margin-bottom:6px">一级子目录 Top '+(d.top_dirs.length)+'</h3><table><thead><tr><th>目录</th><th>视频数</th></tr></thead><tbody>');
+    (d.top_dirs||[]).forEach(function(e){ h.push("<tr><td>"+esc(e.dir)+"</td><td>"+e.files+"</td></tr>"); });
+    h.push("</tbody></table></div>");
+
+    if (d.big_dirs && d.big_dirs.length){
+      h.push('<div class="card"><h3 style="font-size:15px;margin-bottom:6px">超大目录（>'+d.big_dir_threshold+' 个文件）</h3><table><tbody>');
+      d.big_dirs.forEach(function(e){ h.push("<tr><td>"+esc(e.dir)+"</td><td>"+e.files+"</td></tr>"); });
+      h.push("</tbody></table></div>");
+    }
+    if (d.oldest) h.push('<div class="result-box">最旧：'+esc(d.oldest.time)+' · '+esc(d.oldest.file)+'<br>最新：'+esc(d.newest.time)+' · '+esc(d.newest.file)+'</div>');
+    document.getElementById("scan-result").innerHTML = h.join("");
+  }
+
+  function kpi(num, lab){ return '<div class="kpi"><div class="num">'+esc(num)+'</div><div class="lab">'+esc(lab)+'</div></div>'; }
+
+  // ---------- 计划预览通用渲染 ----------
+  function renderPlan(containerId, plan, title){
+    var box = document.getElementById(containerId);
+    var h = [];
+    h.push('<div class="card">');
+    h.push('<div class="row"><h3 style="font-size:15px">'+esc(title)+'</h3>');
+    h.push('<span class="tag">共 '+plan.count+' 项 · '+esc(plan.mode)+'</span>');
+    h.push('<button class="hidden" id="btn-apply" style="margin-left:auto">确认执行</button></div>');
+    if (plan.count > 0){
+      h.push('<table><thead><tr><th>源文件</th><th>目标位置</th><th>大小</th></tr></thead><tbody>');
+      plan.items.slice(0, 500).forEach(function(it){
+        h.push('<tr><td class="src">'+esc(it.src)+'</td><td class="dst">'+esc(it.dst)+'</td><td class="muted">'+esc(it.size)+'</td></tr>');
+      });
+      h.push("</tbody></table>");
+      if (plan.count > 500) h.push('<p class="muted" style="margin-top:8px">仅预览前 500 条，实际执行全部 '+plan.count+' 项。</p>');
+      h.push('<div class="result-box" id="apply-result"></div>');
+    } else {
+      h.push('<div class="result-box">没有需要处理的视频（可能已归类，或未命中规则）。</div>');
+    }
+    h.push("</div>");
+    box.innerHTML = h.join("");
+    currentPlan = {plan_id: plan.plan_id, token: plan.token, count: plan.count};
+    var btn = document.getElementById("btn-apply");
+    if (plan.count > 0){
+      btn.classList.remove("hidden");
+      btn.addEventListener("click", function(){ doApply(box, btn); });
+    }
+  }
+
+  function doApply(box, btn){
+    if (!currentPlan) return;
+    btn.disabled = true;
+    var resBox = box.querySelector("#apply-result");
+    api("apply", {method:"POST", body: JSON.stringify({plan_id: currentPlan.plan_id, token: currentPlan.token})})
+      .then(function(d){
+        resBox.innerHTML = "作业已提交，job_id："+esc(d.job_id)+"，正在后台执行…";
+        pollJob(d.job_id, resBox, btn);
+      })
+      .catch(function(){ btn.disabled = false; });
+  }
+
+  function pollJob(jobId, resBox, btn){
+    var timer = setInterval(function(){
+      api("job/" + jobId).then(function(j){
+        resBox.innerHTML = "进度 "+j.done+"/"+j.total+"（"+j.percent+"%）· "+esc(j.message||"");
+        if (j.state === "done" || j.state === "error" || j.state === "cancelled"){
+          clearInterval(timer);
+          btn.disabled = false;
+          if (j.state === "done"){
+            var r = j.result || {};
+            resBox.innerHTML = "✅ 完成：移动 "+(r.moved||0)+" · 复制 "+(r.copied||0)+" · 跳过 "+(r.skipped||0)
+              +' <span class="muted">撤销记录：'+esc(r.record_id||"")+"</span>";
+            loadUndo();
+          } else {
+            resBox.innerHTML = "❌ "+esc(j.error || j.message || "执行出错");
+          }
+        }
+      }).catch(function(){ clearInterval(timer); btn.disabled = false; });
+    }, 800);
+  }
+
+  // ---------- 关键词归类 ----------
+  document.getElementById("btn-cls-plan").addEventListener("click", function(){
+    var root = document.getElementById("cls-root").value.trim();
+    var kw = document.getElementById("cls-keywords").value.split(/[,，\s]+/).filter(Boolean);
+    var mode = document.getElementById("cls-mode").value;
+    if (!root){ toast("请填写目标目录", "error"); return; }
+    api("plan/classify", {method:"POST", body: JSON.stringify({root:root, keywords:kw, mode:mode})})
+      .then(function(plan){ renderPlan("cls-plan", plan, "关键词归类预览"); })
+      .catch(function(){});
+  });
+
+  // ---------- 系列归拢 ----------
+  document.getElementById("btn-ser-plan").addEventListener("click", function(){
+    var root = document.getElementById("ser-root").value.trim();
+    var mode = document.getElementById("ser-mode").value;
+    if (!root){ toast("请填写目标目录", "error"); return; }
+    api("plan/series", {method:"POST", body: JSON.stringify({root:root, mode:mode})})
+      .then(function(plan){ renderPlan("ser-plan", plan, "系列归拢预览"); })
+      .catch(function(){});
+  });
+
+  // ---------- 分片打包 ----------
+  document.getElementById("btn-spl-plan").addEventListener("click", function(){
+    var root = document.getElementById("spl-root").value.trim();
+    var per = parseInt(document.getElementById("spl-per").value, 10) || 20;
+    var mode = document.getElementById("spl-mode").value;
+    if (!root){ toast("请填写目标目录", "error"); return; }
+    api("plan/split", {method:"POST", body: JSON.stringify({root:root, per_dir:per, mode:mode})})
+      .then(function(plan){ renderPlan("spl-plan", plan, "分片打包预览"); })
+      .catch(function(){});
+  });
+
+  // ---------- 清单 ----------
+  document.getElementById("btn-report").addEventListener("click", function(){
+    var root = document.getElementById("rep-root").value.trim();
+    if (!root){ toast("请填写目标目录", "error"); return; }
+    var box = document.getElementById("rep-result");
+    api("report", {method:"POST", body: JSON.stringify({root:root})}).then(function(d){
+      box.classList.remove("hidden");
+      box.innerHTML = "✅ 已生成 "+d.count+" 条清单：<br>TXT：<span class='file-link'>"+esc(d.txt)+"</span><br>M3U：<span class='file-link'>"+esc(d.m3u)+"</span>";
+    }).catch(function(){});
+  });
+
+  // ---------- 撤销 ----------
+  function loadUndo(){
+    api("undo-list").then(function(d){
+      var tb = document.querySelector("#undo-table tbody");
+      tb.innerHTML = "";
+      (d.records||[]).forEach(function(r){
+        var tr = document.createElement("tr");
+        var status = r.restored ? '<span class="muted">已撤销</span>' : '<span class="tag">可撤销</span>';
+        var op = r.restored ? "" : '<button class="ghost" data-id="'+esc(r.id)+'">撤销本次</button>';
+        tr.innerHTML = "<td>"+esc(r.ts)+"</td><td>"+esc(r.kind)+"</td><td>"+esc(r.mode)+"</td><td>"+r.moves+"</td><td>"+status+"</td><td>"+op+"</td>";
+        tr.querySelectorAll("button").forEach(function(b){
+          b.addEventListener("click", function(){
+            api("undo", {method:"POST", body: JSON.stringify({record_id: b.dataset.id})})
+              .then(function(res){ toast(res.message, "ok"); loadUndo(); })
+              .catch(function(){});
+          });
+        });
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+  }
+  document.getElementById("btn-refresh-undo").addEventListener("click", loadUndo);
+  loadUndo();
+})();
+</script>
+</body>
+</html>

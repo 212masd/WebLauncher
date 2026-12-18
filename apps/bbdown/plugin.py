@@ -9,9 +9,10 @@
 import sys
 from pathlib import Path
 
-_HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(_HERE))
-import spawn  # noqa: E402
+_SHARED = Path(__file__).resolve().parents[1] / "_shared"
+if str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+import spawn  # noqa: E402  ← 共享适配层（apps/_shared/spawn.py，端口收编版）
 from fastapi import Request  # noqa: E402
 
 APP_FILE = r"D:\WebLauncher\apps\app\03bbdown服务器\0823BDown局域网调度服务器纯标准库版.py"
@@ -20,8 +21,9 @@ NAME = "bbdown"
 
 META = {
     "title": "BBDown 下载调度",
-    "description": "多站点下载队列调度（原 03bbdown服务器，子进程托管 + 反向代理）",
-    "version": "1.0.0",
+    "description": "多站点下载队列调度（原 03bbdown服务器，子进程仅 127.0.0.1 + 反向代理）",
+    "version": "1.1.0",
+    "group": "legacy",
     "mount_all": True,
 }
 

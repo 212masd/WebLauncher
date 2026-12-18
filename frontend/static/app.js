@@ -149,10 +149,13 @@ async function loadPlugins() {
     grid.innerHTML = "";
     for (const p of list) {
       const card = el("div", "card plugin-card");
+      const badge = p.group === "toolbox"
+        ? `<span class="plug-badge">🧰 工具箱</span>`
+        : (p.group === "legacy" ? `<span class="plug-badge legacy">♻️ 已收编</span>` : "");
       card.innerHTML = `
         <div class="strip" style="background:linear-gradient(135deg,#6366f1,#22d3ee)"></div>
-        <div class="icon">🧩</div>
-        <h3 title="${p.title || p.name}">${p.title || p.name}</h3>
+        <div class="icon">${p.icon || "🧩"}</div>
+        <h3 title="${p.title || p.name}">${p.title || p.name} ${badge}</h3>
         <p title="${p.description || ''}">${p.description || p.name}</p>
         <div class="actions">
           <button class="btn primary" data-act="open">打开</button>
