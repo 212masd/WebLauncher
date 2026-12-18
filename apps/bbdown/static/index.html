@@ -18,7 +18,6 @@ h1{font-size:1.05rem}.sub{font-size:.72rem;color:var(--muted)}
 .btn.danger{border-color:var(--bad);color:var(--bad)}
 .btn:disabled{opacity:.5;cursor:wait}
 .ctrl{display:flex;gap:10px;align-items:center;padding:12px 24px}
-iframe{flex:1;width:100%;border:none;background:#fff}
 .empty{flex:1;display:grid;place-items:center;color:var(--muted);text-align:center;line-height:2}
 a{color:#8ab4ff}
 [hidden]{display:none!important}
@@ -35,7 +34,6 @@ a{color:#8ab4ff}
   <button id="b-stop" class="btn danger">■ 停止</button>
   <a href="app/" target="_blank">API 新标签页 ↗</a>
 </div>
-<iframe id="frame" hidden></iframe>
 <div id="empty" class="empty">服务未运行 —— 点「▶ 启动服务」。<br>
 该应用以 HTTP API 为主（投喂 urls.txt / 队列查询），启动后即可在原流程中使用。</div>
 <script>
@@ -54,6 +52,7 @@ $('#b-start').onclick=async()=>{ $('#b-start').disabled=true; $('#pill').textCon
   await fetch('ctrl/start',{method:'POST'}); setTimeout(refresh,800); };
 $('#b-stop').onclick=async()=>{ await fetch('ctrl/stop',{method:'POST'}); refresh(); };
 refresh(); setInterval(refresh,5000);
+if(new URLSearchParams(location.search).get('autostart')==='1') $('#b-start').click();
 </script>
 </body>
 </html>

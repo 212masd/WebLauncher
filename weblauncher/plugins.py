@@ -162,7 +162,9 @@ class PluginGateway:
             return await JSONResponse({"ok": True, "count": len(get_plugins())})(
                 scope, receive, send)
 
-        name, rest = parts[0], "/" + "/".join(parts[1:])
+        name = parts[0]
+        rest = "/" + "/".join(parts[1:])
+        has_trailing_slash = path.endswith("/")
         item = get_plugins().get(name)
         if not item:
             return await JSONResponse({"detail": f"插件不存在：{name}"}, status_code=404)(
@@ -171,10 +173,16 @@ class PluginGateway:
         sub_scope["root_path"] = scope.get("root_path", "") + f"/apps/{name}"
 
         # 落地页：static/index.html（all_paths 插件用 landing 页承载控制按钮 + iframe）
-        if item["static_app"] and rest in ("", "/"):
-            static_scope = dict(sub_scope)
-            static_scope["path"] = "/"
-            return await item["static_app"](static_scope, receive, send)
+        if rest == "/":
+            if not has_trailing_slash:
+                # 无尾斜杠时重定向，保证页面内相对路径（ctrl/…、app/…）解析正确
+                from starlette.responses import RedirectResponse
+                return await RedirectResponse(f"/apps/{name}/", status_code=307)(
+                    scope, receive, send)
+            if item["static_app"]:
+                static_scope = dict(sub_scope)
+                static_scope["path"] = "/"
+                return await item["static_app"](static_scope, receive, send)
 
         if item["router"]:
             if item["all_paths"]:
@@ -192,11 +200,20 @@ class PluginGateway:
                 api_scope["fastapi_middleware_astack"] = stack
                 try:
                     return await item["router"](api_scope, receive, send)
+                except Exception as e:
+                    code = getattr(e, "status_code", 404)
+                    detail = getattr(e, "detail", None) or "接口不存在"
+                    return await JSONResponse({"detail": detail}, status_code=code)(
+                        scope, receive, send)
                 finally:
                     await stack.aclose()
         if item["static_app"]:
             static_scope = dict(sub_scope)
-            static_scope["path"] = rest or "/"
-            return await item["static_app"](static_scope, receive, send)
+            static_scope["path"] = rest
+            try:
+                return await item["static_app"](static_scope, receive, send)
+            except Exception:
+                return await JSONResponse({"detail": "文件不存在"}, status_code=404)(
+                    scope, receive, send)
         return await JSONResponse({"detail": "该插件未提供前端页面"}, status_code=404)(
             scope, receive, send)

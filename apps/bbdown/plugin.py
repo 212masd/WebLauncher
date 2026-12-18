@@ -56,9 +56,8 @@ def create_router():
     async def proxy(path: str = "", request: Request = None):
         st = manager.status()
         if not st["running"]:
-            return JSONResponse(
-                {"detail": "服务未运行，请到落地页启动", "app_url": f"/apps/{NAME}/"},
-                status_code=503)
+            from fastapi.responses import RedirectResponse
+            return RedirectResponse(f"/apps/{NAME}/?autostart=1", status_code=307)
         body = await request.body()
         status, headers, content = await run_in_threadpool(
             spawn.forward, base, request.method,

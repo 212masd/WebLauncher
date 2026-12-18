@@ -59,6 +59,7 @@ $('#b-start').onclick=async()=>{ $('#b-start').disabled=true; $('#pill').textCon
 $('#b-stop').onclick=async()=>{ await fetch('ctrl/stop',{method:'POST'}); refresh(); };
 $('#b-reload').onclick=()=>{ $('#frame').src='app/'; };
 refresh(); setInterval(refresh,5000);
+if(new URLSearchParams(location.search).get('autostart')==='1') $('#b-start').click();
 </script>
 </body>
 </html>

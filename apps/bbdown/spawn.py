@@ -69,7 +69,7 @@ class AppManager:
     # -- 生命周期 --
     def start(self) -> dict:
         if self.pid is not None:
-            return {**self.status(), "message": "已在运行"}
+            return {**self.status(), "ok": True, "message": "已在运行"}
         log = open(self.log_file, "ab")
         try:
             self._proc = subprocess.Popen(
@@ -114,7 +114,15 @@ _INJECT_TEMPLATE = (
     "function fix(u){return (typeof u===\"string\"&&u.charAt(0)===\"/\"&&u.indexOf(P)!==0)?P+u:u}"
     "var of=window.fetch;window.fetch=function(u,o){return of.call(window,fix(u),o)};"
     "var ox=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){"
-    "arguments[1]=fix(u);return ox.apply(this,arguments)};})();</script>"
+    "arguments[1]=fix(u);return ox.apply(this,arguments)};"
+    "document.addEventListener('click',function(e){"
+    "var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;"
+    "var h=a.getAttribute('href');if(h&&h.charAt(0)==='/'&&h.indexOf(P)!==0){"
+    "e.preventDefault();location.href=P+h;}});"
+    "document.addEventListener('submit',function(e){var f=e.target;if(!f||!f.getAttribute)return;"
+    "var a=f.getAttribute('action');if(a&&a.charAt(0)==='/'&&a.indexOf(P)!==0){"
+    "f.setAttribute('action',P+a);}});"
+    "})();</script>"
 )
 
 
