@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🧬 重复文件猎手</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #root{flex:1;min-width:260px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .btn.danger{background:linear-gradient(135deg,#ef4444,#f97316)}
+  .kpis{display:flex;gap:26px;flex-wrap:wrap}
+  .kpis div{min-width:130px}.kpis b{display:block;font-size:24px;margin-bottom:2px}
+  .kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .num{text-align:right;white-space:nowrap}
+  .scroll{max-height:420px;overflow:auto}
+  .path{word-break:break-all;color:#cbd5e1}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  .warn{color:var(--amber);font-size:12px;margin-top:8px}
+  .planbox{border:1px dashed rgba(251,191,36,.4);border-radius:12px;padding:12px;margin-top:10px;background:rgba(251,191,36,.04)}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🧬 重复文件猎手</h1>
+    <div class="sub">大小预筛 → 首段哈希 → 完整 SHA-256 确认；多余副本只进回收站，可撤销</div>
+  </div>
+  <button class="btn ghost" id="btnExport" disabled>📄 导出报告</button>
+</header>
+
+<section class="card">
+  <div class="row">
+    <input id="root" type="text" placeholder="目录绝对路径，例如 D:\Photos">
+    <label class="muted">最小大小(KB) <input id="minSize" type="number" value="1" min="0" style="width:90px"></label>
+    <button class="btn" id="btnScan">🔍 扫描重复</button>
+  </div>
+  <div class="warn" id="note"></div>
+</section>
+
+<section class="card">
+  <div class="kpis">
+    <div><b id="kGroups">—</b><span>重复组</span></div>
+    <div><b id="kFiles">—</b><span>多余副本</span></div>
+    <div><b id="kWasted">—</b><span>可回收空间</span></div>
+    <div><b id="kScanned">—</b><span>已扫描文件</span></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0">📚 重复分组</h2>
+    <div class="row">
+      <label class="muted">保留策略
+        <select id="keep">
+          <option value="oldest">保留最旧</option>
+          <option value="newest">保留最新</option>
+          <option value="shortest">保留路径最短</option>
+          <option value="first">保留字典序第一个</option>
+        </select>
+      </label>
+      <button class="btn" id="btnPlan" disabled>🧾 生成隔离计划</button>
+    </div>
+  </div>
+  <div class="scroll" style="margin-top:10px">
+    <table><thead><tr><th>#</th><th class="num">大小</th><th class="num">数量</th><th class="num">可回收</th><th>文件（每行一个副本）</th></tr></thead>
+    <tbody id="groupBody"><tr><td colspan="5" class="empty">尚未扫描</td></tr></tbody></table>
+  </div>
+</section>
+
+<section class="card" id="planCard" style="display:none">
+  <h2>🧾 隔离计划预览</h2>
+  <div id="planSummary" class="muted"></div>
+  <div class="scroll" style="margin-top:8px"><table><thead><tr><th>将移入回收站</th><th>保留副本</th><th class="num">大小</th></tr></thead><tbody id="planBody"></tbody></table></div>
+  <div class="planbox">
+    <div class="row">
+      <span class="muted">确认文本：</span>
+      <input id="confirm" type="text" placeholder="确认隔离重复文件" style="flex:1;min-width:200px">
+      <button class="btn danger" id="btnApply">🗑️ 移入回收站</button>
+    </div>
+    <div class="warn">只移动计划中的多余副本；保留副本与未列出的文件不会被改动。</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>↩️ 撤销记录</h2>
+  <div class="scroll"><table><thead><tr><th>记录</th><th>时间</th><th>目录</th><th class="num">文件数</th><th>状态</th><th></th></tr></thead><tbody id="undoBody"><tr><td colspan="6" class="empty">暂无记录</td></tr></tbody></table></div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), planToken="";
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4600)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){
+      return r.json().catch(function(){return {}}).then(function(j){
+        if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+        if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));
+        return j;
+      });
+    });
+  }
+  function renderScan(d){
+    var s=d.summary||{};
+    document.getElementById("kGroups").textContent=s.dup_groups||0;
+    document.getElementById("kFiles").textContent=s.dup_files||0;
+    document.getElementById("kWasted").textContent=s.wasted_human||"0 B";
+    document.getElementById("kScanned").textContent=(s.scanned_files||0).toLocaleString();
+    document.getElementById("note").textContent=s.truncated?"⚠ 扫描达到上限或时间预算，结果可能不完整":"";
+    var groups=d.groups||[];
+    document.getElementById("groupBody").innerHTML=groups.length?groups.map(function(g,i){
+      return "<tr><td>"+(i+1)+'</td><td class="num">'+esc(g.size_human)+'</td><td class="num">'+g.count+'</td><td class="num">'+esc(g.wasted_human)+'</td><td>'+
+        g.files.map(function(f){return '<div class="path">'+esc(f.path)+' <span class="tag t-cyan">'+esc(f.mtime)+'</span></div>'}).join("")+
+        (g.partial_only?'<div class="warn">大文件仅按首段哈希判定，存在极小碰撞可能</div>':"")+"</td></tr>";
+    }).join(""):'<tr><td colspan="5" class="empty">未发现重复文件</td></tr>';
+    document.getElementById("btnPlan").disabled=!groups.length;
+    document.getElementById("btnExport").disabled=false;
+  }
+  function renderPlan(d){
+    planToken=d.token;
+    document.getElementById("planCard").style.display="block";
+    document.getElementById("planSummary").textContent="共 "+d.count+" 个多余副本，可回收 "+d.total_human+"；保留策略："+({oldest:"最旧",newest:"最新",shortest:"路径最短",first:"字典序第一"}[d.keep]||d.keep);
+    document.getElementById("planBody").innerHTML=(d.items||[]).map(function(x){
+      return '<tr><td class="path">'+esc(x.src)+'</td><td class="path">'+esc(x.keep)+'</td><td class="num">'+esc((x.size/1048576).toFixed(2))+' MB</td></tr>';
+    }).join("")||'<tr><td colspan="3" class="empty">无</td></tr>';
+    document.getElementById("confirm").value="";
+    document.getElementById("planCard").scrollIntoView({behavior:"smooth"});
+  }
+  function loadUndo(){
+    api("/undo-list").then(function(d){
+      var rows=d.records||[];
+      document.getElementById("undoBody").innerHTML=rows.length?rows.map(function(r){
+        return "<tr><td>"+esc(r.id)+'</td><td>'+esc(r.ts)+'</td><td class="path">'+esc(r.root)+'</td><td class="num">'+r.moves+'</td><td>'+
+          (r.restored?'<span class="tag t-green">已撤销</span>':'<span class="tag t-amber">可撤销</span>')+
+          '</td><td>'+(r.restored?"":'<button class="btn ghost undo" data-id="'+esc(r.id)+'">撤销</button>')+"</td></tr>";
+      }).join(""):'<tr><td colspan="6" class="empty">暂无记录</td></tr>';
+    }).catch(function(){});
+  }
+  document.getElementById("btnScan").addEventListener("click",function(){
+    var btn=this,root=document.getElementById("root").value.trim();
+    if(!root){toast("请先填写目录路径",true);return}
+    btn.disabled=true;btn.textContent="扫描中…";
+    api("/scan",{root:root,min_size:Math.max(0,parseInt(document.getElementById("minSize").value||"1",10))*1024})
+      .then(function(d){renderScan(d);toast("扫描完成：发现 "+(d.summary.dup_groups||0)+" 组重复")})
+      .catch(function(e){toast(e.message,true)})
+      .then(function(){btn.disabled=false;btn.textContent="🔍 扫描重复"});
+  });
+  document.getElementById("btnPlan").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;
+    api("/plan",{keep:document.getElementById("keep").value})
+      .then(renderPlan).catch(function(e){toast(e.message,true);btn.disabled=false});
+  });
+  document.getElementById("btnApply").addEventListener("click",function(){
+    if(!planToken){toast("请先生成隔离计划",true);return}
+    var btn=this;btn.disabled=true;
+    api("/apply",{token:planToken,confirm:document.getElementById("confirm").value.trim()})
+      .then(function(r){
+        toast(r.failed?("已移动 "+r.moved+" 个，失败 "+r.failed+" 个"):("已移动 "+r.moved+" 个到回收站"),!!r.failed);
+        document.getElementById("planCard").style.display="none";planToken="";loadUndo();
+        document.getElementById("btnPlan").disabled=false;
+      })
+      .catch(function(e){toast(e.message,true)})
+      .then(function(){btn.disabled=false});
+  });
+  document.getElementById("undoBody").addEventListener("click",function(ev){
+    var btn=ev.target.closest?ev.target.closest(".undo"):null;
+    if(!btn) return;
+    btn.disabled=true;
+    api("/undo",{record_id:btn.getAttribute("data-id")})
+      .then(function(r){toast(r.failed?("已恢复 "+r.restored+" 个，失败 "+r.failed+" 个"):("已恢复 "+r.restored+" 个"),!!r.failed);loadUndo()})
+      .catch(function(e){toast(e.message,true);btn.disabled=false});
+  });
+  document.getElementById("btnExport").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;
+    api("/export",{}).then(function(r){toast("已导出："+r.md)}).catch(function(e){toast(e.message,true);btn.disabled=false});
+  });
+  loadUndo();
+})();
+</script>
+</body>
+</html>

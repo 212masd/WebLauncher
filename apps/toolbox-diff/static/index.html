@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🆚 文本对比台</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select,textarea{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  textarea{width:100%;resize:vertical;font-family:Consolas,monospace;font-size:12px;line-height:1.55}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.two{grid-template-columns:1fr}}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .kpis{display:flex;gap:22px;flex-wrap:wrap}.kpis div{min-width:100px}.kpis b{display:block;font-size:22px}.kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top;font-family:Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+  th{color:var(--muted);font-weight:600;font-family:inherit;white-space:nowrap}
+  tr.eq td{color:#cbd5e1}tr.del td.l{background:rgba(248,113,113,.12)}tr.ins td.r{background:rgba(52,211,153,.12)}tr.rep td.l{background:rgba(248,113,113,.12)}tr.rep td.r{background:rgba(52,211,153,.12)}
+  .scroll{max-height:420px;overflow:auto}
+  pre{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:12px;max-height:360px}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🆚 文本对比台</h1><div class="sub">行 / 词 / 字符级差异 · 两段文本或两个文件 · 导出 HTML/Markdown</div></div>
+  <button class="btn ghost" id="btnExport" disabled>📄 导出报告</button>
+</header>
+
+<section class="card">
+  <div class="row">
+    <label class="muted">粒度 <select id="mode"><option value="line">按行</option><option value="word">按词</option><option value="char">按字符</option></select></label>
+    <label class="muted"><input id="ignoreCase" type="checkbox"> 忽略大小写</label>
+    <label class="muted"><input id="ignoreWs" type="checkbox"> 忽略空白差异</label>
+    <button class="btn" id="btnCompare">⚖️ 开始对比</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="two">
+    <div>
+      <h2>左（原文）</h2>
+      <div class="row"><input id="leftPath" type="text" placeholder="从文件载入（可空）" style="flex:1"><button class="btn ghost" id="btnLeft">载入</button></div>
+      <textarea id="left" rows="10" style="margin-top:8px" placeholder="粘贴左侧文本"></textarea>
+    </div>
+    <div>
+      <h2>右（新文）</h2>
+      <div class="row"><input id="rightPath" type="text" placeholder="从文件载入（可空）" style="flex:1"><button class="btn ghost" id="btnRight">载入</button></div>
+      <textarea id="right" rows="10" style="margin-top:8px" placeholder="粘贴右侧文本"></textarea>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="kpis">
+    <div><b id="kSim">—</b><span>相似度</span></div><div><b id="kAdd">—</b><span>新增</span></div>
+    <div><b id="kDel">—</b><span>删除</span></div><div><b id="kRep">—</b><span>替换</span></div><div><b id="kSeg">—</b><span>差异段</span></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>🧩 差异分段</h2>
+  <div class="scroll"><table><thead><tr><th style="width:50%">左</th><th style="width:50%">右</th></tr></thead><tbody id="segBody"><tr><td colspan="2" class="empty">尚未对比</td></tr></tbody></table></div>
+</section>
+
+<section class="card" id="unifiedCard" style="display:none">
+  <h2>📜 Unified diff</h2>
+  <pre id="unified"></pre>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), last=null;
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4400)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function payload(){
+    return {left:document.getElementById("left").value,right:document.getElementById("right").value,mode:document.getElementById("mode").value,ignore_case:document.getElementById("ignoreCase").checked,ignore_ws:document.getElementById("ignoreWs").checked};
+  }
+  function render(d){
+    last=d;var s=d.stats||{};
+    document.getElementById("kSim").textContent=(d.similarity||0)+"%";
+    document.getElementById("kAdd").textContent=s.insert||0;
+    document.getElementById("kDel").textContent=s.delete||0;
+    document.getElementById("kRep").textContent=s.replace||0;
+    document.getElementById("kSeg").textContent=s.segments||0;
+    var segs=d.segments||[];
+    document.getElementById("segBody").innerHTML=segs.length?segs.map(function(x){
+      var cls=x.tag==="equal"?"eq":(x.tag==="delete"?"del":(x.tag==="insert"?"ins":"rep"));
+      return "<tr class='"+cls+"'><td class='l'>"+esc(x.left)+"</td><td class='r'>"+esc(x.right)+"</td></tr>";
+    }).join(""):'<tr><td colspan="2" class="empty">没有差异</td></tr>';
+    document.getElementById("unifiedCard").style.display=d.unified?"block":"none";
+    document.getElementById("unified").textContent=d.unified||"";
+    document.getElementById("btnExport").disabled=false;
+    if(d.truncated) toast("差异段过多，仅显示前 3000 段");
+  }
+  document.getElementById("btnCompare").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;btn.textContent="对比中…";
+    api("/compare",payload()).then(function(d){render(d);toast("对比完成，相似度 "+(d.similarity||0)+"%")})
+      .catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false;btn.textContent="⚖️ 开始对比"});
+  });
+  function load(side){
+    var p=document.getElementById(side+"Path").value.trim();if(!p){toast("请填写文件路径",true);return}
+    api("/read",{path:p}).then(function(d){
+      document.getElementById(side).value=d.text||"";
+      toast("已载入（"+d.encoding+"，"+(d.size||0)+" 字节）"+(d.truncated?"，已截断":""));
+    }).catch(function(e){toast(e.message,true)});
+  }
+  document.getElementById("btnLeft").addEventListener("click",function(){load("left")});
+  document.getElementById("btnRight").addEventListener("click",function(){load("right")});
+  document.getElementById("btnExport").addEventListener("click",function(){
+    if(!last){return}
+    var body=payload();body.format="html";
+    api("/export",body).then(function(r){toast("已导出："+r.path)}).catch(function(e){toast(e.message,true)});
+  });
+})();
+</script>
+</body>
+</html>

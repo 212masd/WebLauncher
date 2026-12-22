@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>💽 已安装软件清单</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #q{flex:1;min-width:240px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .kpis{display:flex;gap:22px;flex-wrap:wrap}.kpis div{min-width:110px}.kpis b{display:block;font-size:22px}.kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .num{text-align:right;white-space:nowrap}
+  .scroll{max-height:520px;overflow:auto}
+  .path{word-break:break-all;color:#cbd5e1;font-size:12px}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>💽 已安装软件清单</h1><div class="sub">只读注册表 Uninstall 键 · 名称/版本/发布者/日期/大小/目录 · 导出 CSV/MD</div></div>
+  <div class="row"><button class="btn ghost" id="btnCsv" disabled>导出 CSV</button><button class="btn ghost" id="btnMd" disabled>导出 MD</button></div>
+</header>
+
+<section class="card">
+  <div class="row">
+    <input id="q" type="text" placeholder="搜索名称 / 发布者 / 版本">
+    <label class="muted"><input id="updates" type="checkbox"> 含更新补丁</label>
+    <label class="muted"><input id="broken" type="checkbox"> 只看异常项</label>
+    <button class="btn" id="btnScan">🔍 扫描软件</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="kpis">
+    <div><b id="kTotal">—</b><span>条目</span></div><div><b id="kPub">—</b><span>发布者</span></div>
+    <div><b id="kBroken">—</b><span>目录缺失</span></div><div><b id="kNoUn">—</b><span>无卸载命令</span></div>
+    <div><b id="kSize">—</b><span>记录占用</span></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>📋 软件列表</h2>
+  <div class="scroll" style="margin-top:10px">
+    <table><thead><tr><th>名称</th><th>版本</th><th>发布者</th><th>安装日期</th><th class="num">大小</th><th>安装目录</th><th>状态</th></tr></thead>
+    <tbody id="body"><tr><td colspan="7" class="empty">尚未扫描</td></tr></tbody></table>
+  </div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), rows=[];
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toastEl.style.display="block";toastEl._t=setTimeout(function(){toastEl.style.display="none"},4200)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function render(d){
+    var s=d.summary||{};rows=d.rows||[];
+    document.getElementById("kTotal").textContent=s.total||0;
+    document.getElementById("kPub").textContent=s.publishers||0;
+    document.getElementById("kBroken").textContent=s.broken||0;
+    document.getElementById("kNoUn").textContent=s.no_uninstall||0;
+    document.getElementById("kSize").textContent=s.total_size_human||"—";
+    document.getElementById("body").innerHTML=rows.length?rows.map(function(r){
+      var state=[];
+      if(r.install_location&&!r.location_exists)state.push('<span class="tag t-red">目录缺失</span>');
+      else if(r.install_location)state.push('<span class="tag t-green">目录正常</span>');
+      else state.push('<span class="tag t-cyan">未记录目录</span>');
+      if(!r.has_uninstall)state.push('<span class="tag t-amber">无卸载命令</span>');
+      if(r.duplicate)state.push('<span class="tag t-amber">重复</span>');
+      return "<tr><td>"+esc(r.name)+"</td><td>"+esc(r.version)+"</td><td>"+esc(r.publisher)+"</td><td>"+esc(r.install_date)+
+        '</td><td class="num">'+esc(r.size_human||"—")+'</td><td class="path">'+esc(r.install_location||"—")+"</td><td>"+state.join(" ")+"</td></tr>";
+    }).join(""):'<tr><td colspan="7" class="empty">没有匹配的软件</td></tr>';
+    document.getElementById("btnCsv").disabled=!rows.length;document.getElementById("btnMd").disabled=!rows.length;
+  }
+  document.getElementById("btnScan").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;btn.textContent="扫描中…";
+    api("/scan",{q:document.getElementById("q").value.trim(),include_updates:document.getElementById("updates").checked,only_broken:document.getElementById("broken").checked})
+      .then(function(d){render(d);toast("扫描完成："+(d.summary.total||0)+" 个条目")})
+      .catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false;btn.textContent="🔍 扫描软件"});
+  });
+  document.getElementById("btnCsv").addEventListener("click",function(){
+    api("/export",{format:"csv"}).then(function(r){toast("已导出："+r.path)}).catch(function(e){toast(e.message,true)});
+  });
+  document.getElementById("btnMd").addEventListener("click",function(){
+    api("/export",{format:"md"}).then(function(r){toast("已导出："+r.path)}).catch(function(e){toast(e.message,true)});
+  });
+})();
+</script>
+</body>
+</html>

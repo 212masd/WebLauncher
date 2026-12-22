@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🧰 编解码百宝箱</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select,textarea{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  select{min-width:220px}
+  textarea{width:100%;resize:vertical;font-family:Consolas,monospace;font-size:12px;line-height:1.6}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  h2{font-size:15px;margin:0 0 10px}
+  .muted{color:var(--muted)}.warn{color:var(--amber);font-size:12px;margin-top:8px}
+  .err{border:1px solid rgba(248,113,113,.4);background:rgba(248,113,113,.08);color:#fecaca;border-radius:10px;padding:10px 12px;font-size:13px;display:none;margin-top:10px}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header><h1>🧰 编解码百宝箱</h1><div class="sub">Base64 / URL / Hex / HTML / Unicode / ROT13 / 哈希 / JWT · 纯计算</div></header>
+
+<section class="card">
+  <div class="row">
+    <select id="op"></select>
+    <button class="btn" id="btnConvert">⚡ 转换</button>
+    <button class="btn ghost" id="btnSwap">↕ 结果转为输入</button>
+    <button class="btn ghost" id="btnCopy">📋 复制结果</button>
+    <button class="btn ghost" id="btnClear">清空</button>
+  </div>
+  <div class="err" id="err"></div>
+  <div class="warn" id="note"></div>
+</section>
+
+<section class="card">
+  <h2>输入</h2>
+  <textarea id="input" rows="9" placeholder="在此粘贴要处理的内容"></textarea>
+</section>
+
+<section class="card">
+  <h2>输出</h2>
+  <textarea id="output" rows="9" readonly placeholder="转换结果显示在这里"></textarea>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast");
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toastEl.style.display="block";toast._t=setTimeout(function(){toastEl.style.display="none"},3800)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function buildOps(ops){
+    var groups={};ops.forEach(function(o){(groups[o.group]=groups[o.group]||[]).push(o)});
+    document.getElementById("op").innerHTML=Object.keys(groups).map(function(g){
+      return "<optgroup label='"+esc(g)+"'>"+groups[g].map(function(o){return "<option value='"+esc(o.id)+"'>"+esc(o.label)+"</option>"}).join("")+"</optgroup>";
+    }).join("");
+  }
+  function showErr(msg){var b=document.getElementById("err");if(!msg){b.style.display="none";return}b.style.display="block";b.textContent=msg}
+  document.getElementById("btnConvert").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;
+    api("/convert",{op:document.getElementById("op").value,text:document.getElementById("input").value}).then(function(d){
+      showErr("");document.getElementById("output").value=d.output||"";document.getElementById("note").textContent=d.note||"";
+      if(d.truncated) toast("输出已截断");
+    }).catch(function(e){showErr(e.message)}).then(function(){btn.disabled=false});
+  });
+  document.getElementById("btnSwap").addEventListener("click",function(){
+    var o=document.getElementById("output").value;if(!o){toast("输出为空",true);return}
+    document.getElementById("input").value=o;document.getElementById("output").value="";toast("已把结果填入输入");
+  });
+  document.getElementById("btnCopy").addEventListener("click",function(){
+    var o=document.getElementById("output").value;if(!o){toast("输出为空",true);return}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(o).then(function(){toast("已复制")},function(){toast("复制失败",true)})}
+    else{var t=document.createElement("textarea");t.value=o;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();toast("已复制")}
+  });
+  document.getElementById("btnClear").addEventListener("click",function(){
+    document.getElementById("input").value="";document.getElementById("output").value="";showErr("");document.getElementById("note").textContent="";
+  });
+  api("/ops").then(function(d){buildOps(d.ops||[])}).catch(function(e){toast(e.message,true)});
+})();
+</script>
+</body>
+</html>

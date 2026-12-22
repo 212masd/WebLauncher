@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📝 便签板</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .layout{display:grid;grid-template-columns:320px 1fr;gap:16px}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select,textarea{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  textarea{width:100%;resize:vertical;line-height:1.7}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .btn.danger{background:linear-gradient(135deg,#ef4444,#f97316)}
+  .list{max-height:62vh;overflow:auto;margin-top:10px}
+  .note{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:rgba(255,255,255,.03)}
+  .note:hover{background:rgba(255,255,255,.07)}
+  .note.on{border-color:rgba(99,102,241,.65);background:rgba(99,102,241,.14)}
+  .note .t{font-size:14px;font-weight:600;word-break:break-all}
+  .note .s{font-size:12px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .note .m{font-size:11px;color:var(--muted);margin-top:5px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+  .c-indigo{background:#6366f1}.c-green{background:#34d399}.c-amber{background:#fbbf24}.c-red{background:#f87171}.c-cyan{background:#22d3ee}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:16px 0}
+  .editor h2{font-size:15px;margin:0 0 10px}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>📝 便签板</h1><div class="sub">轻量便签 · 置顶/颜色/搜索 · 数据保存在 data/toolbox · 导出 Markdown</div></div>
+  <div class="row"><button class="btn ghost" id="btnMd">导出 MD</button><button class="btn ghost" id="btnJson">导出 JSON</button></div>
+</header>
+
+<div class="layout">
+  <section class="card">
+    <div class="row">
+      <input id="search" type="text" placeholder="搜索标题/正文" style="flex:1">
+      <button class="btn" id="btnNew">＋</button>
+    </div>
+    <div class="list" id="list"><div class="empty">加载中…</div></div>
+  </section>
+
+  <section class="card editor">
+    <h2 id="editorTitle">新建便签</h2>
+    <div class="row">
+      <input id="title" type="text" placeholder="标题" style="flex:1;min-width:220px">
+      <select id="color"><option value="indigo">靛蓝</option><option value="green">绿色</option><option value="amber">琥珀</option><option value="red">红色</option><option value="cyan">青色</option></select>
+      <label class="muted"><input id="pinned" type="checkbox"> 置顶</label>
+    </div>
+    <textarea id="body" rows="16" placeholder="正文…" style="margin-top:10px"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="btnSave">💾 保存</button>
+      <button class="btn danger" id="btnDelete" disabled>🗑️ 删除</button>
+      <span class="muted" id="meta"></span>
+    </div>
+  </section>
+</div>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), notes=[], current=null;
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toastEl.style.display="block";toast._t=setTimeout(function(){toastEl.style.display="none"},4000)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function renderList(){
+    var q=document.getElementById("search").value.trim().toLowerCase();
+    var rows=notes.filter(function(n){return !q||(n.title||"").toLowerCase().indexOf(q)>=0||(n.body||"").toLowerCase().indexOf(q)>=0});
+    document.getElementById("list").innerHTML=rows.length?rows.map(function(n){
+      var snippet=(n.body||"").replace(/\s+/g," ").slice(0,60);
+      return "<div class='note "+(current&&current.id===n.id?"on":"")+"' data-id='"+esc(n.id)+"'>"+
+        "<div class='t'>"+(n.pinned?"📌 ":"")+"<span class='dot c-"+esc(n.color||"indigo")+"'></span>"+esc(n.title||"无标题")+"</div>"+
+        "<div class='s'>"+esc(snippet||"（空白便签）")+"</div><div class='m'>"+esc(n.updated||n.created||"")+"</div></div>";
+    }).join(""):'<div class="empty">没有便签，点右上角“＋”新建</div>';
+  }
+  function edit(n){
+    current=n||null;
+    document.getElementById("editorTitle").textContent=n?("编辑："+(n.title||"无标题")):"新建便签";
+    document.getElementById("title").value=n?(n.title||""):"";
+    document.getElementById("body").value=n?(n.body||""):"";
+    document.getElementById("color").value=n?(n.color||"indigo"):"indigo";
+    document.getElementById("pinned").checked=n?!!n.pinned:false;
+    document.getElementById("meta").textContent=n?("更新于 "+(n.updated||n.created||"")):"";
+    document.getElementById("btnDelete").disabled=!n;
+    renderList();
+  }
+  function load(){
+    api("/notes").then(function(d){notes=d.notes||[];renderList();if(notes.length&&!current)edit(notes[0]);if(!notes.length)edit(null)})
+      .catch(function(e){toast(e.message,true);document.getElementById("list").innerHTML='<div class="empty">加载失败</div>'});
+  }
+  document.getElementById("btnNew").addEventListener("click",function(){edit(null);document.getElementById("title").focus()});
+  document.getElementById("search").addEventListener("input",renderList);
+  document.getElementById("list").addEventListener("click",function(ev){
+    var el=ev.target.closest?ev.target.closest(".note"):null;if(!el)return;
+    var n=notes.filter(function(x){return x.id===el.getAttribute("data-id")})[0];if(n)edit(n);
+  });
+  document.getElementById("btnSave").addEventListener("click",function(){
+    var body={title:document.getElementById("title").value,body:document.getElementById("body").value,color:document.getElementById("color").value,pinned:document.getElementById("pinned").checked};
+    if(current)body.id=current.id;
+    var btn=this;btn.disabled=true;
+    api("/save",body).then(function(d){current=d.note;toast("已保存");load()})
+      .catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  });
+  document.getElementById("btnDelete").addEventListener("click",function(){
+    if(!current)return;
+    if(!confirm("确认删除便签「"+(current.title||"无标题")+"」？"))return;
+    api("/delete",{id:current.id}).then(function(){toast("已删除");current=null;load();edit(null)}).catch(function(e){toast(e.message,true)});
+  });
+  document.getElementById("btnMd").addEventListener("click",function(){api("/export",{format:"md"}).then(function(r){toast("已导出："+r.path)}).catch(function(e){toast(e.message,true)})});
+  document.getElementById("btnJson").addEventListener("click",function(){api("/export",{format:"json"}).then(function(r){toast("已导出："+r.path)}).catch(function(e){toast(e.message,true)})});
+  load();
+})();
+</script>
+</body>
+</html>

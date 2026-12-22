@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>✏️ 批量重命名工坊</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #root{flex:1;min-width:250px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .btn.danger{background:linear-gradient(135deg,#ef4444,#f97316)}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .scroll{max-height:400px;overflow:auto}
+  .path{word-break:break-all;color:#cbd5e1}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  .warn{color:var(--amber);font-size:12px;margin-top:8px}
+  .opt{display:none}.opt.on{display:inline-flex;gap:8px;align-items:center}
+  .planbox{border:1px dashed rgba(251,191,36,.4);border-radius:12px;padding:12px;margin-top:12px;background:rgba(251,191,36,.04)}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header><h1>✏️ 批量重命名工坊</h1><div class="sub">正则 / 替换 / 前后缀 / 序号 / 大小写 · 冲突预检 · 令牌确认 · 可撤销</div></header>
+
+<section class="card">
+  <div class="row">
+    <input id="root" type="text" placeholder="目录绝对路径">
+    <input id="exts" type="text" placeholder="扩展名过滤（可空）" style="width:180px">
+    <label class="muted"><input id="recursive" type="checkbox"> 含子目录</label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label class="muted">模式
+      <select id="mode">
+        <option value="regex">正则替换</option><option value="replace">文本替换</option>
+        <option value="prefix">加前缀</option><option value="suffix">加后缀</option>
+        <option value="sequence">序号</option><option value="case">大小写</option>
+      </select>
+    </label>
+    <span class="opt on" data-mode="regex"><input id="pattern" placeholder="正则，如 ^IMG_(\d+)" style="width:200px"><input id="replacement" placeholder="替换为，如 照片_\1" style="width:200px"></span>
+    <span class="opt" data-mode="replace"><input id="old" placeholder="查找文本" style="width:170px"><input id="new" placeholder="替换文本" style="width:170px"></span>
+    <span class="opt" data-mode="prefix"><input id="prefix" placeholder="前缀" style="width:170px"></span>
+    <span class="opt" data-mode="suffix"><input id="suffix" placeholder="后缀（扩展名前）" style="width:190px"></span>
+    <span class="opt" data-mode="sequence"><input id="base" placeholder="基名，如 IMG_" style="width:150px"><input id="start" type="number" value="1" style="width:80px"><input id="padding" type="number" value="3" style="width:80px"></span>
+    <span class="opt" data-mode="case"><select id="case"><option value="lower">转小写</option><option value="upper">转大写</option></select></span>
+    <button class="btn" id="btnPreview">👁️ 预览</button>
+  </div>
+  <div class="warn" id="note"></div>
+</section>
+
+<section class="card">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0">📋 预览结果</h2>
+    <div class="row"><button class="btn ghost" id="btnExport" disabled>导出预览 CSV</button><span class="muted" id="stat"></span></div>
+  </div>
+  <div class="scroll" style="margin-top:10px">
+    <table><thead><tr><th>状态</th><th>原名称</th><th>新名称</th><th>目录</th></tr></thead><tbody id="previewBody"><tr><td colspan="4" class="empty">尚未预览</td></tr></tbody></table>
+  </div>
+  <div class="planbox">
+    <div class="row">
+      <span class="muted">确认文本：</span>
+      <input id="confirm" placeholder="确认重命名" style="flex:1;min-width:200px">
+      <button class="btn danger" id="btnApply" disabled>🚀 执行重命名</button>
+    </div>
+    <div class="warn">只执行状态为“可执行”的条目；目标已存在或重名的条目会被跳过。</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>↩️ 撤销记录</h2>
+  <div class="scroll"><table><thead><tr><th>记录</th><th>时间</th><th>目录</th><th>文件数</th><th>状态</th><th></th></tr></thead><tbody id="undoBody"><tr><td colspan="6" class="empty">暂无记录</td></tr></tbody></table></div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), token="", lastItems=[];
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4400)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function syncOpts(){
+    var mode=document.getElementById("mode").value;
+    Array.prototype.forEach.call(document.querySelectorAll(".opt"),function(el){el.classList.toggle("on",el.getAttribute("data-mode")===mode)});
+  }
+  function payload(){
+    var mode=document.getElementById("mode").value, o={mode:mode,exts:document.getElementById("exts").value.trim(),recursive:document.getElementById("recursive").checked,root:document.getElementById("root").value.trim()};
+    if(mode==="regex"){o.pattern=document.getElementById("pattern").value;o.replacement=document.getElementById("replacement").value}
+    if(mode==="replace"){o.old=document.getElementById("old").value;o.new=document.getElementById("new").value}
+    if(mode==="prefix") o.prefix=document.getElementById("prefix").value;
+    if(mode==="suffix") o.suffix=document.getElementById("suffix").value;
+    if(mode==="sequence"){o.base=document.getElementById("base").value;o.start=parseInt(document.getElementById("start").value||"1",10);o.padding=parseInt(document.getElementById("padding").value||"3",10)}
+    if(mode==="case") o.case=document.getElementById("case").value;
+    return o;
+  }
+  function render(d){
+    token=d.token;lastItems=d.items||[];
+    document.getElementById("stat").textContent="共 "+(d.total||0)+" 个文件 · 可执行 "+(d.apply_count||0)+" · 未变化 "+(d.unchanged||0)+" · 有冲突 "+(d.invalid||0);
+    document.getElementById("note").textContent=d.truncated?"⚠ 达到文件数上限，结果可能不完整":"";
+    document.getElementById("previewBody").innerHTML=lastItems.length?lastItems.map(function(x){
+      var tag=x.ok?'<span class="tag t-green">可执行</span>':'<span class="tag t-red">跳过</span>';
+      return "<tr><td>"+tag+'</td><td class="path">'+esc(x.old)+'</td><td class="path">'+esc(x.new)+'</td><td class="path">'+esc(x.src.replace(/[\\/][^\\/]*$/,""))+(x.reason?'<div class="warn">'+esc(x.reason)+"</div>":"")+"</td></tr>";
+    }).join(""):'<tr><td colspan="4" class="empty">没有需要改名的文件</td></tr>';
+    document.getElementById("btnApply").disabled=!(d.apply_count>0);
+    document.getElementById("btnExport").disabled=!lastItems.length;
+    document.getElementById("confirm").value="";
+  }
+  function loadUndo(){
+    api("/undo-list").then(function(d){
+      var rows=d.records||[];
+      document.getElementById("undoBody").innerHTML=rows.length?rows.map(function(r){
+        return "<tr><td>"+esc(r.id)+'</td><td>'+esc(r.ts)+'</td><td class="path">'+esc(r.root)+'</td><td>'+r.moves+'</td><td>'+(r.restored?'<span class="tag t-green">已撤销</span>':'<span class="tag t-amber">可撤销</span>')+'</td><td>'+(r.restored?"":'<button class="btn ghost undo" data-id="'+esc(r.id)+'">撤销</button>')+"</td></tr>";
+      }).join(""):'<tr><td colspan="6" class="empty">暂无记录</td></tr>';
+    }).catch(function(){});
+  }
+  document.getElementById("mode").addEventListener("change",syncOpts);syncOpts();
+  document.getElementById("btnPreview").addEventListener("click",function(){
+    var btn=this,o=payload();if(!o.root){toast("请先填写目录路径",true);return}
+    btn.disabled=true;btn.textContent="预览中…";
+    api("/preview",o).then(function(d){render(d);toast("预览完成：可执行 "+(d.apply_count||0)+" 项")})
+      .catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false;btn.textContent="👁️ 预览"});
+  });
+  document.getElementById("btnApply").addEventListener("click",function(){
+    if(!token){toast("请先预览",true);return}
+    var btn=this;btn.disabled=true;
+    api("/apply",{token:token,confirm:document.getElementById("confirm").value.trim()}).then(function(r){
+      toast(r.failed?("已重命名 "+r.renamed+" 个，失败 "+r.failed+" 个"):("已重命名 "+r.renamed+" 个"),!!r.failed);
+      token="";loadUndo();document.getElementById("btnApply").disabled=true;
+    }).catch(function(e){toast(e.message,true);btn.disabled=false});
+  });
+  document.getElementById("btnExport").addEventListener("click",function(){
+    api("/export",{items:lastItems}).then(function(r){toast("已导出："+r.path)}).catch(function(e){toast(e.message,true)});
+  });
+  document.getElementById("undoBody").addEventListener("click",function(ev){
+    var btn=ev.target.closest?ev.target.closest(".undo"):null;if(!btn)return;
+    btn.disabled=true;
+    api("/undo",{record_id:btn.getAttribute("data-id")}).then(function(r){
+      toast(r.failed?("已恢复 "+r.restored+" 个，失败 "+r.failed+" 个"):("已恢复 "+r.restored+" 个"),!!r.failed);loadUndo();
+    }).catch(function(e){toast(e.message,true);btn.disabled=false});
+  });
+  loadUndo();
+})();
+</script>
+</body>
+</html>

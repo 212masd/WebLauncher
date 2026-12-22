@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🗜️ 压缩包安检</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #path{flex:1;min-width:280px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .kpis{display:flex;gap:22px;flex-wrap:wrap}.kpis div{min-width:105px}.kpis b{display:block;font-size:22px}.kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .num{text-align:right;white-space:nowrap}
+  .scroll{max-height:420px;overflow:auto}
+  .path{word-break:break-all;color:#cbd5e1}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  .warn{color:var(--amber);font-size:12px;margin-top:8px}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header><h1>🗜️ 压缩包安检</h1><div class="sub">ZIP / TAR / GZ / BZ2 / XZ · 条目/展开大小/压缩率/加密/可疑路径 · 安全解压</div></header>
+
+<section class="card">
+  <div class="row">
+    <input id="path" type="text" placeholder="压缩包或目录的绝对路径">
+    <button class="btn" id="btnScan">🔍 开始检查</button>
+  </div>
+  <div class="warn" id="note"></div>
+</section>
+
+<section class="card">
+  <div class="kpis">
+    <div><b id="kCount">—</b><span>压缩包</span></div><div><b id="kUnc">—</b><span>展开总量</span></div>
+    <div><b id="kEnc">—</b><span>加密/链接</span></div><div><b id="kSus">—</b><span>可疑条目</span></div><div><b id="kErr">—</b><span>无法解析</span></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>📦 压缩包列表</h2>
+  <div class="scroll" style="margin-top:10px">
+    <table><thead><tr><th>文件</th><th>格式</th><th class="num">条目</th><th class="num">展开</th><th class="num">压缩率</th><th>风险</th><th>操作</th></tr></thead>
+    <tbody id="body"><tr><td colspan="7" class="empty">尚未检查</td></tr></tbody></table>
+  </div>
+</section>
+
+<section class="card" id="entryCard" style="display:none">
+  <h2>📄 条目列表 <span class="muted" id="entryMeta"></span></h2>
+  <div class="scroll"><table><thead><tr><th>名称</th><th class="num">大小</th><th class="num">压缩后</th><th>标记</th></tr></thead><tbody id="entryBody"></tbody></table></div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), rows=[];
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4600)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function fmtSize(n){n=Number(n||0);if(n>=1073741824)return (n/1073741824).toFixed(2)+" GB";if(n>=1048576)return (n/1048576).toFixed(2)+" MB";if(n>=1024)return (n/1024).toFixed(1)+" KB";return n+" B"}
+  function render(d){
+    var s=d.summary||{};rows=d.rows||[];
+    document.getElementById("kCount").textContent=s.archives||0;
+    document.getElementById("kUnc").textContent=s.uncompressed_human||"—";
+    document.getElementById("kEnc").textContent=s.encrypted||0;
+    document.getElementById("kSus").textContent=s.suspicious||0;
+    document.getElementById("kErr").textContent=s.errors||0;
+    document.getElementById("note").textContent=s.truncated?"⚠ 达到文件数上限或时间预算，结果可能不完整":"";
+    document.getElementById("body").innerHTML=rows.length?rows.map(function(r){
+      var risk=[];
+      if(r.error)risk.push('<span class="tag t-red">'+esc(r.error)+"</span>");
+      if(r.encrypted)risk.push('<span class="tag t-amber">加密/链接</span>');
+      if(r.suspicious)risk.push('<span class="tag t-red">可疑 '+r.suspicious+"</span>");
+      if(!risk.length)risk.push('<span class="tag t-green">未发现风险</span>');
+      return "<tr><td class='path'>"+esc(r.path)+"</td><td>"+esc(r.kind)+'</td><td class="num">'+r.entries+'</td><td class="num">'+esc(r.uncompressed_human||"—")+
+        '</td><td class="num">'+(r.ratio?r.ratio+"×":"—")+"</td><td>"+risk.join(" ")+"</td><td>"+
+        (r.supported?'<button class="btn ghost act" data-act="list" data-path="'+esc(r.path)+'">条目</button> '+
+        (r.kind==="zip"||r.kind==="tar"?'<button class="btn ghost act" data-act="extract" data-path="'+esc(r.path)+'">解压</button>':""):"—")+"</td></tr>";
+    }).join(""):'<tr><td colspan="7" class="empty">没有找到压缩包</td></tr>';
+  }
+  document.getElementById("btnScan").addEventListener("click",function(){
+    var btn=this,p=document.getElementById("path").value.trim();if(!p){toast("请先填写路径",true);return}
+    btn.disabled=true;btn.textContent="检查中…";
+    api("/scan",{path:p}).then(function(d){render(d);toast("完成：检查 "+(d.summary.archives||0)+" 个压缩包")})
+      .catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false;btn.textContent="🔍 开始检查"});
+  });
+  document.getElementById("body").addEventListener("click",function(ev){
+    var b=ev.target.closest?ev.target.closest(".act"):null;if(!b)return;
+    var p=b.getAttribute("data-path"),act=b.getAttribute("data-act");
+    if(act==="list"){
+      b.disabled=true;
+      api("/list",{path:p}).then(function(d){
+        document.getElementById("entryCard").style.display="block";
+        document.getElementById("entryMeta").textContent="共 "+d.count+" 条（最多显示 3000）";
+        document.getElementById("entryBody").innerHTML=(d.entries||[]).map(function(x){
+          var flags=(x.suspicious||[]).map(function(s){return "<span class='tag t-red'>"+esc(s)+"</span>"}).join("")+
+            (x.encrypted?'<span class="tag t-amber">加密</span>':"")+(x.link?'<span class="tag t-amber">链接</span>':"");
+          return "<tr><td class='path'>"+esc(x.name)+'</td><td class="num">'+(x.size==null?"—":fmtSize(x.size))+'</td><td class="num">'+(x.compressed==null?"—":fmtSize(x.compressed))+"</td><td>"+flags+"</td></tr>";
+        }).join("")||'<tr><td colspan="4" class="empty">没有条目</td></tr>';
+      }).catch(function(e){toast(e.message,true)}).then(function(){b.disabled=false});
+    }else if(act==="extract"){
+      var target=prompt("解压到哪个目录（绝对路径）？\n默认不覆盖已有文件。");
+      if(target===null)return;
+      var c=prompt("请输入「确认解压」：");if(c===null)return;
+      api("/extract",{path:p,target:target.trim(),confirm:c.trim(),overwrite:false})
+        .then(function(r){toast("已解压 "+r.restored+" 个，跳过 "+r.skipped+" 个"+(r.failed?"，失败 "+r.failed:""),!!r.failed)})
+        .catch(function(e){toast(e.message,true)});
+    }
+  });
+})();
+</script>
+</body>
+</html>

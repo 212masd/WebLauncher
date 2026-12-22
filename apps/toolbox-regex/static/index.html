@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🪄 正则试验台</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select,textarea{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #pattern{flex:1;min-width:280px;font-family:Consolas,monospace}
+  textarea{width:100%;resize:vertical;font-family:Consolas,monospace;font-size:12px;line-height:1.6}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .scroll{max-height:320px;overflow:auto}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  .warn{color:var(--amber);font-size:12px;margin-top:8px}
+  .err{border:1px solid rgba(248,113,113,.4);background:rgba(248,113,113,.08);color:#fecaca;border-radius:10px;padding:10px 12px;font-size:13px;display:none}
+  mark{background:rgba(34,211,238,.28);color:#fff;border-radius:3px;padding:0 1px}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  .chips span{cursor:pointer;margin:2px 6px 2px 0;display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(99,102,241,.16);border:1px solid rgba(99,102,241,.4)}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header><h1>🪄 正则试验台</h1><div class="sub">Python re 引擎 · 匹配/分组/替换预览 · i m s x 标志 · 纯计算</div></header>
+
+<section class="card">
+  <div class="row">
+    <input id="pattern" type="text" placeholder="正则表达式，例如 (?&lt;year&gt;\d{4})-(\d{2})-(\d{2})">
+    <label class="muted"><input class="flag" type="checkbox" value="i"> i</label>
+    <label class="muted"><input class="flag" type="checkbox" value="m"> m</label>
+    <label class="muted"><input class="flag" type="checkbox" value="s"> s</label>
+    <label class="muted"><input class="flag" type="checkbox" value="x"> x</label>
+  </div>
+  <div class="chips" id="examples" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:10px">
+    <span class="muted">替换为</span><input id="replacement" type="text" placeholder="支持 \1 \g<name>" style="flex:1;min-width:220px">
+    <button class="btn" id="btnTest">🔍 测试匹配</button>
+    <button class="btn ghost" id="btnReplace">🔁 替换预览</button>
+  </div>
+  <div class="err" id="err"></div>
+</section>
+
+<section class="card">
+  <h2>测试文本</h2>
+  <textarea id="text" rows="9" placeholder="在此粘贴要匹配的文本">联系 a@b.com 或 c@d.cn；日期 2026-12-19。</textarea>
+  <div class="warn" id="meta"></div>
+</section>
+
+<section class="card">
+  <h2>匹配高亮</h2>
+  <div id="highlight" class="muted" style="font-family:Consolas,monospace;font-size:12px;line-height:1.7;white-space:pre-wrap;word-break:break-all">尚未测试</div>
+</section>
+
+<section class="card">
+  <h2>匹配明细</h2>
+  <div class="scroll"><table><thead><tr><th>#</th><th>行</th><th>位置</th><th>匹配</th><th>分组</th></tr></thead><tbody id="body"><tr><td colspan="5" class="empty">尚未测试</td></tr></tbody></table></div>
+</section>
+
+<section class="card" id="replaceCard" style="display:none">
+  <h2>替换结果</h2>
+  <textarea id="output" rows="8" readonly></textarea>
+  <div class="muted" id="replaceMeta" style="margin-top:6px"></div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), examples=[];
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toastEl.style.display="block";toast._t=setTimeout(function(){toastEl.style.display="none"},4200)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function payload(){
+    var flags=Array.prototype.map.call(document.querySelectorAll(".flag:checked"),function(x){return x.value}).join("");
+    return {pattern:document.getElementById("pattern").value,flags:flags,text:document.getElementById("text").value,replacement:document.getElementById("replacement").value};
+  }
+  function showErr(e){
+    var box=document.getElementById("err");
+    if(!e){box.style.display="none";return}
+    box.style.display="block";box.textContent="正则错误（位置 "+e.pos+"）："+e.msg;
+  }
+  function highlight(text,matches){
+    var out="",pos=0;
+    matches.forEach(function(m){
+      if(m.start<pos)return;
+      out+=esc(text.slice(pos,m.start))+"<mark>"+esc(text.slice(m.start,m.end))+"</mark>";
+      pos=m.end;
+    });
+    out+=esc(text.slice(pos));
+    return out;
+  }
+  function render(d){
+    showErr(d.error||null);
+    if(!d.ok)return;
+    document.getElementById("meta").textContent="匹配 "+d.count+" 处"+(d.truncated?"（已截断）":"")+" · "+d.elapsed_ms+" ms · 捕获组 "+d.group_count+" 个";
+    document.getElementById("highlight").innerHTML=highlight(document.getElementById("text").value,d.matches);
+    document.getElementById("body").innerHTML=d.matches.length?d.matches.map(function(m,i){
+      var groups=(m.groups||[]).map(function(g,j){return '<span class="tag t-cyan">$'+(j+1)+"="+esc(g==null?"null":g)+"</span>"}).join("")+
+        Object.keys(m.named||{}).map(function(k){return '<span class="tag t-cyan">'+esc(k)+"="+esc(m.named[k])+"</span>"}).join("");
+      return "<tr><td>"+(i+1)+"</td><td>"+m.line+'</td><td>'+m.start+"–"+m.end+'</td><td><code>'+esc(m.text)+"</code></td><td>"+groups+"</td></tr>";
+    }).join(""):'<tr><td colspan="5" class="empty">没有匹配</td></tr>';
+  }
+  document.getElementById("btnTest").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;
+    api("/test",payload()).then(render).catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  });
+  document.getElementById("btnReplace").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;
+    api("/replace",payload()).then(function(d){
+      showErr(d.error||null);
+      if(!d.ok)return;
+      document.getElementById("replaceCard").style.display="block";
+      document.getElementById("output").value=d.output||"";
+      document.getElementById("replaceMeta").textContent="替换 "+d.replaced+" 处"+(d.truncated?"（输出已截断）":"");
+    }).catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  });
+  api("/examples").then(function(d){
+    examples=d.examples||[];
+    document.getElementById("examples").innerHTML=examples.map(function(x,i){return "<span data-i='"+i+"'>"+esc(x.title)+"</span>"}).join("");
+  }).catch(function(){});
+  document.getElementById("examples").addEventListener("click",function(ev){
+    var s=ev.target.closest?ev.target.closest("span[data-i]"):null;if(!s)return;
+    var x=examples[+s.getAttribute("data-i")];if(!x)return;
+    document.getElementById("pattern").value=x.pattern;
+    Array.prototype.forEach.call(document.querySelectorAll(".flag"),function(c){c.checked=(x.flags||"").indexOf(c.value)>=0});
+    toast("已填入示例："+x.title);
+  });
+})();
+</script>
+</body>
+</html>

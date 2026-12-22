@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📐 磁盘占用透视</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #root{flex:1;min-width:280px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .kpis{display:flex;gap:26px;flex-wrap:wrap}
+  .kpis div{min-width:130px}.kpis b{display:block;font-size:24px;margin-bottom:2px}
+  .kpis span{color:var(--muted);font-size:12px}
+  .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+  @media(max-width:960px){.grid{grid-template-columns:1fr}}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .num{text-align:right;white-space:nowrap}
+  .bar{height:7px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:5px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--indigo),var(--cyan))}
+  .path{word-break:break-all;color:#cbd5e1}
+  .muted{color:var(--muted)}.scroll{max-height:430px;overflow:auto}
+  .empty{color:var(--muted);font-size:13px;padding:16px 0}
+  .warn{color:var(--amber);font-size:12px;margin-top:8px}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📐 磁盘占用透视</h1>
+    <div class="sub">只读统计目录总量 · 一级目录占用 · 扩展名分布 · 最大文件 TopN</div>
+  </div>
+  <button class="btn ghost" id="btnExport" disabled>📄 导出报告</button>
+</header>
+
+<section class="card">
+  <div class="row">
+    <input id="root" type="text" placeholder="目录绝对路径，例如 D:\Downloads">
+    <input id="maxFiles" type="number" value="200000" min="1" title="最多扫描文件数" style="width:120px">
+    <button class="btn" id="btnScan">🔍 开始扫描</button>
+  </div>
+  <div class="warn" id="note"></div>
+</section>
+
+<section class="card">
+  <div class="kpis" id="kpis">
+    <div><b>—</b><span>总占用</span></div>
+    <div><b>—</b><span>文件数</span></div>
+    <div><b>—</b><span>目录数</span></div>
+    <div><b>—</b><span>耗时</span></div>
+  </div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>📁 一级目录占用</h2>
+    <div class="scroll"><table><thead><tr><th>目录</th><th class="num">占用</th><th class="num">文件数</th></tr></thead><tbody id="bucketBody"><tr><td colspan="3" class="empty">尚未扫描</td></tr></tbody></table></div>
+  </section>
+  <section class="card">
+    <h2>🏷️ 扩展名分布</h2>
+    <div class="scroll"><table><thead><tr><th>扩展名</th><th class="num">占用</th><th class="num">文件数</th></tr></thead><tbody id="extBody"><tr><td colspan="3" class="empty">尚未扫描</td></tr></tbody></table></div>
+  </section>
+</div>
+
+<section class="card">
+  <h2>🐘 最大文件 TopN</h2>
+  <div class="scroll"><table><thead><tr><th>#</th><th>文件</th><th class="num">大小</th><th>修改时间</th></tr></thead><tbody id="fileBody"><tr><td colspan="4" class="empty">尚未扫描</td></tr></tbody></table></div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast");
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4200)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){
+      return r.json().catch(function(){return {}}).then(function(j){
+        if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+        if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));
+        return j;
+      });
+    });
+  }
+  function setKpis(d){
+    var s=d.summary||{};
+    var items=[["总占用",s.total_human||"—"],["文件数",(s.files||0).toLocaleString()],["目录数",(s.dirs||0).toLocaleString()],["耗时",(s.elapsed||0)+" s"]];
+    document.getElementById("kpis").innerHTML=items.map(function(x){return "<div><b>"+esc(x[1])+"</b><span>"+x[0]+"</span></div>"}).join("");
+    document.getElementById("note").textContent=s.truncated?("⚠ 已达到 "+s.max_files+" 个文件上限或时间预算，结果可能不完整"):"";
+  }
+  function render(d){
+    setKpis(d);
+    var buckets=d.buckets||[], maxB=buckets.length?buckets[0].size:1;
+    document.getElementById("bucketBody").innerHTML=buckets.length?buckets.map(function(r){
+      var pct=Math.max(1,Math.round(r.size*100/maxB));
+      return "<tr><td>"+esc(r.name)+'<div class="bar"><i style="width:'+pct+'%"></i></div></td><td class="num">'+esc(r.size_human)+'</td><td class="num">'+r.files.toLocaleString()+"</td></tr>";
+    }).join(""):'<tr><td colspan="3" class="empty">目录为空或无可读文件</td></tr>';
+    var exts=d.exts||[];
+    document.getElementById("extBody").innerHTML=exts.length?exts.slice(0,80).map(function(r){
+      return "<tr><td>"+esc(r.ext)+'</td><td class="num">'+esc(r.size_human)+'</td><td class="num">'+r.files.toLocaleString()+"</td></tr>";
+    }).join(""):'<tr><td colspan="3" class="empty">暂无数据</td></tr>';
+    var files=d.top_files||[];
+    document.getElementById("fileBody").innerHTML=files.length?files.map(function(r,i){
+      return "<tr><td>"+(i+1)+'</td><td class="path" title="'+esc(r.path)+'">'+esc(r.path)+'</td><td class="num">'+esc(r.size_human)+"</td><td>"+esc(r.mtime)+"</td></tr>";
+    }).join(""):'<tr><td colspan="4" class="empty">暂无数据</td></tr>';
+    document.getElementById("btnExport").disabled=false;
+  }
+  document.getElementById("btnScan").addEventListener("click",function(){
+    var btn=this, root=document.getElementById("root").value.trim();
+    if(!root){toast("请先填写目录路径",true);return}
+    btn.disabled=true;btn.textContent="扫描中…";
+    api("/scan",{root:root,max_files:parseInt(document.getElementById("maxFiles").value||"200000",10),top_n:20})
+      .then(function(d){render(d);toast("扫描完成："+d.summary.total_human)})
+      .catch(function(e){toast(e.message,true)})
+      .then(function(){btn.disabled=false;btn.textContent="🔍 开始扫描"});
+  });
+  document.getElementById("btnExport").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;
+    api("/export",{}).then(function(r){toast("已导出："+r.md)}).catch(function(e){toast(e.message,true);btn.disabled=false});
+  });
+})();
+</script>
+</body>
+</html>

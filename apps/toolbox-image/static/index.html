@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🖼️ 图片资产盘点</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #root{flex:1;min-width:260px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .kpis{display:flex;gap:22px;flex-wrap:wrap}.kpis div{min-width:105px}.kpis b{display:block;font-size:22px}.kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .num{text-align:right;white-space:nowrap}
+  .scroll{max-height:460px;overflow:auto}
+  .path{word-break:break-all;color:#cbd5e1}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  .warn{color:var(--amber);font-size:12px;margin-top:8px}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🖼️ 图片资产盘点</h1><div class="sub">PNG/JPEG/GIF/BMP/WEBP 尺寸与像素量 · 格式分布 · 损坏与超大图（只读）</div></div>
+  <button class="btn ghost" id="btnExport" disabled>📄 导出报告</button>
+</header>
+
+<section class="card">
+  <div class="row">
+    <input id="root" type="text" placeholder="目录绝对路径">
+    <select id="filter"><option value="">全部</option><option value="huge">只看超大图</option><option value="corrupt">只看损坏/未知</option></select>
+    <button class="btn" id="btnScan">🔍 开始盘点</button>
+  </div>
+  <div class="warn" id="note"></div>
+</section>
+
+<section class="card">
+  <div class="kpis">
+    <div><b id="kFiles">—</b><span>图片数</span></div><div><b id="kSize">—</b><span>总大小</span></div>
+    <div><b id="kAvg">—</b><span>平均像素</span></div><div><b id="kMax">—</b><span>最大像素</span></div>
+    <div><b id="kHuge">—</b><span>超大图</span></div><div><b id="kBad">—</b><span>损坏/未知</span></div>
+  </div>
+  <div id="formats" style="margin-top:12px"></div>
+</section>
+
+<section class="card">
+  <h2>📋 图片明细</h2>
+  <div class="scroll" style="margin-top:10px">
+    <table><thead><tr><th>文件</th><th>格式</th><th class="num">尺寸</th><th class="num">像素</th><th class="num">大小</th><th>状态</th></tr></thead>
+    <tbody id="body"><tr><td colspan="6" class="empty">尚未盘点</td></tr></tbody></table>
+  </div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), data=null;
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4200)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function renderRows(){
+    if(!data)return;
+    var f=document.getElementById("filter").value;
+    var rows=(data.rows||[]).filter(function(r){return !f||(f==="huge"&&r.huge)||(f==="corrupt"&&r.corrupt)});
+    document.getElementById("body").innerHTML=rows.length?rows.map(function(r){
+      var st=r.corrupt?'<span class="tag t-red">损坏/未知</span>':(r.huge?'<span class="tag t-amber">超大图</span>':'<span class="tag t-green">正常</span>');
+      return "<tr><td class='path'>"+esc(r.path)+"</td><td>"+esc(r.format)+'</td><td class="num">'+(r.width?r.width+"×"+r.height:"—")+
+        '</td><td class="num">'+(r.megapixels?r.megapixels+" MP":"—")+'</td><td class="num">'+esc(r.size_human)+"</td><td>"+st+"</td></tr>";
+    }).join(""):'<tr><td colspan="6" class="empty">没有符合条件的结果</td></tr>';
+  }
+  function render(d){
+    data=d;var s=d.summary||{};
+    document.getElementById("kFiles").textContent=s.files||0;
+    document.getElementById("kSize").textContent=s.total_size_human||"—";
+    document.getElementById("kAvg").textContent=(s.avg_mp||0)+" MP";
+    document.getElementById("kMax").textContent=(s.max_mp||0)+" MP";
+    document.getElementById("kHuge").textContent=s.huge||0;
+    document.getElementById("kBad").textContent=s.corrupt||0;
+    document.getElementById("note").textContent=s.truncated?"⚠ 达到文件数上限或时间预算，结果可能不完整":"";
+    document.getElementById("formats").innerHTML=Object.keys(s.by_format||{}).map(function(k){return "<span class='tag t-cyan'>"+esc(k)+" "+s.by_format[k]+"</span>"}).join("");
+    document.getElementById("btnExport").disabled=false;renderRows();
+  }
+  document.getElementById("btnScan").addEventListener("click",function(){
+    var btn=this,root=document.getElementById("root").value.trim();if(!root){toast("请先填写目录路径",true);return}
+    btn.disabled=true;btn.textContent="盘点中…";
+    api("/scan",{root:root}).then(function(d){render(d);toast("完成："+(d.summary.files||0)+" 张图片")})
+      .catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false;btn.textContent="🔍 开始盘点"});
+  });
+  document.getElementById("filter").addEventListener("change",renderRows);
+  document.getElementById("btnExport").addEventListener("click",function(){
+    api("/export",{}).then(function(r){toast("已导出："+r.md)}).catch(function(e){toast(e.message,true)});
+  });
+})();
+</script>
+</body>
+</html>

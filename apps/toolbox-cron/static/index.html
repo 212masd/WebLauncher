@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>⏰ Cron 解析器</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #expr{flex:1;min-width:280px;font-family:Consolas,monospace;font-size:15px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .scroll{max-height:320px;overflow:auto}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  .desc{font-size:16px;line-height:1.7;color:#e0e7ff;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.3);border-radius:12px;padding:12px 14px}
+  .err{border:1px solid rgba(248,113,113,.4);background:rgba(248,113,113,.08);color:#fecaca;border-radius:10px;padding:10px 12px;font-size:13px;display:none;margin-top:10px}
+  .chips span{cursor:pointer;margin:2px 6px 2px 0;display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.3)}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header><h1>⏰ Cron 解析器</h1><div class="sub">5/6 段 Cron · */,- 与英文缩写 · @daily 宏 · 接下来 N 次运行时间（纯计算）</div></header>
+
+<section class="card">
+  <div class="row">
+    <input id="expr" type="text" value="0 9 * * 1-5" placeholder="分 时 日 月 周，例如 0 9 * * 1-5">
+    <label class="muted">次数 <select id="count"><option>5</option><option>10</option><option>20</option></select></label>
+    <button class="btn" id="btnParse">🔎 解析</button>
+  </div>
+  <div class="chips" id="examples" style="margin-top:10px"></div>
+  <div class="err" id="err"></div>
+</section>
+
+<section class="card">
+  <h2>📖 说明</h2>
+  <div class="desc" id="desc">等待解析…</div>
+  <div class="muted" id="meta" style="margin-top:8px;font-size:12px"></div>
+</section>
+
+<section class="card">
+  <h2>📅 接下来运行时间</h2>
+  <div class="scroll"><table><thead><tr><th>#</th><th>时间</th><th>星期</th><th>距现在</th></tr></thead><tbody id="nextBody"><tr><td colspan="4" class="empty">尚未解析</td></tr></tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>🧩 字段解析</h2>
+  <div class="scroll"><table><thead><tr><th>字段</th><th>原文</th><th>取值数</th><th>取值</th></tr></thead><tbody id="fieldBody"><tr><td colspan="4" class="empty">尚未解析</td></tr></tbody></table></div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), examples=[];
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4200)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function fmtIn(sec){
+    if(sec<0)return "—";
+    var d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);
+    if(d)return d+" 天 "+h+" 小时";
+    if(h)return h+" 小时 "+m+" 分";
+    return m+" 分钟";
+  }
+  function parse(){
+    var btn=document.getElementById("btnParse");btn.disabled=true;
+    api("/parse",{expr:document.getElementById("expr").value,count:parseInt(document.getElementById("count").value,10)}).then(function(d){
+      var box=document.getElementById("err");
+      if(!d.ok){box.style.display="block";box.textContent="解析失败："+d.error;document.getElementById("desc").textContent="表达式无效";return}
+      box.style.display="none";
+      document.getElementById("desc").textContent=d.description;
+      document.getElementById("meta").textContent="耗时 "+d.elapsed_ms+" ms · "+d.note;
+      document.getElementById("nextBody").innerHTML=(d.next||[]).map(function(x,i){
+        return "<tr><td>"+(i+1)+"</td><td>"+esc(x.iso)+'</td><td>'+esc(x.weekday)+'</td><td class="muted">'+fmtIn(x.in_seconds)+" 后</td></tr>";
+      }).join("")||'<tr><td colspan="4" class="empty">未来两年内没有匹配时间</td></tr>';
+      document.getElementById("fieldBody").innerHTML=(d.fields||[]).map(function(f){
+        return "<tr><td>"+esc(f.name)+'</td><td><code>'+esc(f.raw)+'</code></td><td>'+f.count+"</td><td>"+(f.full?"<span class='tag t-cyan'>全部</span>":esc(f.values.join(",")))+"</td></tr>";
+      }).join("")||'<tr><td colspan="4" class="empty">无</td></tr>';
+    }).catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  }
+  document.getElementById("btnParse").addEventListener("click",parse);
+  document.getElementById("expr").addEventListener("keydown",function(e){if(e.key==="Enter")parse()});
+  api("/examples").then(function(d){
+    examples=d.examples||[];
+    document.getElementById("examples").innerHTML=examples.map(function(x,i){return "<span data-i='"+i+"'>"+esc(x.title)+"</span>"}).join("");
+  }).catch(function(){});
+  document.getElementById("examples").addEventListener("click",function(ev){
+    var s=ev.target.closest?ev.target.closest("span[data-i]"):null;if(!s)return;
+    var x=examples[+s.getAttribute("data-i")];if(!x)return;
+    document.getElementById("expr").value=x.expr;parse();
+  });
+  parse();
+})();
+</script>
+</body>
+</html>

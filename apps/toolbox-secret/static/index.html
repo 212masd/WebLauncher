@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🔑 口令工坊</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #password{flex:1;min-width:260px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted);padding:8px 16px;border-radius:999px;cursor:pointer;font-size:13px}
+  .tabs button.on{background:rgba(99,102,241,.22);border-color:rgba(99,102,241,.55);color:#e0e7ff}
+  h2{font-size:15px;margin:0 0 10px}
+  .muted{color:var(--muted)}.warn{color:var(--amber);font-size:12px;margin-top:8px}
+  .mono{font-family:Consolas,monospace}
+  .result{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,.07);padding:9px 4px}
+  .result code{font-size:14px;color:#a5f3fc;word-break:break-all}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  .meter{height:10px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin:10px 0}
+  .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ef4444,#fbbf24,#34d399);transition:width .25s}
+  .phrase{font-size:22px;color:#a5f3fc;padding:12px 0;word-break:break-all}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header><h1>🔑 口令工坊</h1><div class="sub">secrets 随机生成 · 强度与破解耗时评估 · 结果不落盘、不记录明文</div></header>
+
+<div class="tabs">
+  <button class="on" data-tab="pwd">随机密码</button>
+  <button data-tab="phrase">口令短语</button>
+  <button data-tab="strength">强度检测</button>
+</div>
+
+<section class="card tab" id="tab-pwd">
+  <h2>生成密码</h2>
+  <div class="row">
+    <label class="muted">长度 <input id="length" type="number" value="20" min="4" max="128" style="width:80px"></label>
+    <label class="muted">数量 <input id="count" type="number" value="5" min="1" max="50" style="width:80px"></label>
+    <label class="muted"><input id="upper" type="checkbox" checked> 大写</label>
+    <label class="muted"><input id="lower" type="checkbox" checked> 小写</label>
+    <label class="muted"><input id="digits" type="checkbox" checked> 数字</label>
+    <label class="muted"><input id="symbols" type="checkbox" checked> 符号</label>
+    <label class="muted"><input id="ambiguous" type="checkbox" checked> 排除易混字符</label>
+    <button class="btn" id="btnGen">🎲 生成</button>
+  </div>
+  <div class="warn">生成结果只显示在本页，刷新即消失；请用密码管理器保存。</div>
+  <div id="pwdList" style="margin-top:10px"></div>
+</section>
+
+<section class="card tab" id="tab-phrase" style="display:none">
+  <h2>生成口令短语</h2>
+  <div class="row">
+    <label class="muted">单词数 <input id="words" type="number" value="4" min="3" max="10" style="width:80px"></label>
+    <label class="muted">分隔符 <input id="sep" type="text" value="-" style="width:70px"></label>
+    <label class="muted"><input id="capitalize" type="checkbox" checked> 首字母大写</label>
+    <label class="muted"><input id="number" type="checkbox" checked> 附加数字</label>
+    <button class="btn" id="btnPhrase">🎲 生成短语</button>
+  </div>
+  <div class="phrase mono" id="phraseOut">—</div>
+  <div class="muted" id="phraseMeta"></div>
+</section>
+
+<section class="card tab" id="tab-strength" style="display:none">
+  <h2>强度检测</h2>
+  <div class="row">
+    <input id="password" type="text" placeholder="输入要检测的密码（不会保存）">
+    <button class="btn" id="btnCheck">🧪 检测</button>
+  </div>
+  <div class="meter"><i id="meterBar"></i></div>
+  <div id="strengthInfo" class="muted">等待检测…</div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast");
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4000)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  document.querySelectorAll(".tabs button").forEach(function(b){
+    b.addEventListener("click",function(){
+      document.querySelectorAll(".tabs button").forEach(function(x){x.classList.remove("on")});
+      b.classList.add("on");
+      ["pwd","phrase","strength"].forEach(function(t){document.getElementById("tab-"+t).style.display=(t===b.getAttribute("data-tab"))?"block":"none"});
+    });
+  });
+  function copy(text){
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){toast("已复制")},function(){toast("复制失败，请手动选择",true)})}
+    else{var t=document.createElement("textarea");t.value=text;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();toast("已复制")}
+  }
+  document.getElementById("btnGen").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;
+    api("/generate",{length:parseInt(document.getElementById("length").value||"20",10),count:parseInt(document.getElementById("count").value||"5",10),upper:document.getElementById("upper").checked,lower:document.getElementById("lower").checked,digits:document.getElementById("digits").checked,symbols:document.getElementById("symbols").checked,exclude_ambiguous:document.getElementById("ambiguous").checked})
+      .then(function(d){
+        document.getElementById("pwdList").innerHTML=(d.passwords||[]).map(function(p){
+          return '<div class="result"><code>'+esc(p)+'</code><button class="btn ghost copy" data-p="'+esc(p)+'">复制</button></div>';
+        }).join("")||'<div class="muted">无结果</div>';
+      }).catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  });
+  document.getElementById("pwdList").addEventListener("click",function(ev){
+    var b=ev.target.closest?ev.target.closest(".copy"):null;if(b)copy(b.getAttribute("data-p"));
+  });
+  document.getElementById("btnPhrase").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;
+    api("/passphrase",{words:parseInt(document.getElementById("words").value||"4",10),sep:document.getElementById("sep").value,capitalize:document.getElementById("capitalize").checked,number:document.getElementById("number").checked})
+      .then(function(d){document.getElementById("phraseOut").textContent=d.phrase;document.getElementById("phraseMeta").textContent="约 "+d.entropy+" bit 熵 · "+d.words+" 个词"})
+      .catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  });
+  document.getElementById("phraseOut").addEventListener("click",function(){if(this.textContent!=="—")copy(this.textContent)});
+  document.getElementById("btnCheck").addEventListener("click",function(){
+    var btn=this;btn.disabled=true;
+    api("/strength",{password:document.getElementById("password").value}).then(function(d){
+      var pct=Math.min(100,Math.round((d.entropy||0)/100*100));
+      var bar=document.getElementById("meterBar");bar.style.width=pct+"%";
+      var cls=d.level==="很强"||d.level==="强"?"t-green":(d.level==="中等"?"t-amber":"t-red");
+      document.getElementById("strengthInfo").innerHTML="<span class='tag "+cls+"'>"+esc(d.level)+"</span> 熵 "+d.entropy+" bit · 长度 "+d.length+" · 字符池 "+d.pool+"<br>离线暴力破解估算："+esc(d.crack_time)+
+        ((d.warnings||[]).length?"<div class='warn'>⚠ "+d.warnings.map(esc).join("；")+"</div>":"<div class='warn'>未发现常见风险</div>");
+    }).catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  });
+  document.getElementById("btnGen").click();
+})();
+</script>
+</body>
+</html>

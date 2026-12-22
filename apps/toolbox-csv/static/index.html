@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📑 CSV 体检台</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #path{flex:1;min-width:280px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .kpis{display:flex;gap:22px;flex-wrap:wrap}.kpis div{min-width:110px}.kpis b{display:block;font-size:22px}.kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top;white-space:nowrap}
+  th{color:var(--muted);font-weight:600;position:sticky;top:0;background:#141a30}
+  .num{text-align:right}
+  .scroll{max-height:380px;overflow:auto;border:1px solid rgba(255,255,255,.05);border-radius:10px}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  .warn{color:var(--amber);font-size:12px;margin-top:8px}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>📑 CSV 体检台</h1><div class="sub">编码/分隔符识别 · 列数一致性 · 空值/重复行 · 列统计与预览（只读）</div></div>
+  <div class="row"><button class="btn ghost" id="btnMd" disabled>导出 Markdown</button><button class="btn ghost" id="btnJson" disabled>导出 JSON</button></div>
+</header>
+
+<section class="card">
+  <div class="row">
+    <input id="path" type="text" placeholder="CSV / TSV 文件绝对路径">
+    <select id="encoding"><option value="auto">编码自动</option><option value="utf-8-sig">UTF-8 BOM</option><option value="utf-8">UTF-8</option><option value="gbk">GBK</option></select>
+    <select id="delimiter"><option value="auto">分隔符自动</option><option value=",">逗号 ,</option><option value=";">分号 ;</option><option value="\t">制表符 Tab</option><option value="|">竖线 |</option></select>
+    <label class="muted"><input id="header" type="checkbox" checked> 首行是表头</label>
+    <button class="btn" id="btnScan">🔍 体检</button>
+  </div>
+  <div class="warn" id="note"></div>
+</section>
+
+<section class="card">
+  <div class="kpis">
+    <div><b id="kRows">—</b><span>数据行</span></div><div><b id="kCols">—</b><span>列数</span></div>
+    <div><b id="kBad">—</b><span>列数不一致</span></div><div><b id="kEmpty">—</b><span>空单元格</span></div>
+    <div><b id="kDup">—</b><span>重复行</span></div><div><b id="kMeta">—</b><span>编码/分隔符</span></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>🧮 列统计</h2>
+  <div class="scroll"><table><thead><tr><th>#</th><th>列名</th><th class="num">非空</th><th class="num">空值</th><th class="num">唯一值</th><th class="num">最长</th><th>Top 值</th><th>数值范围</th></tr></thead><tbody id="colBody"><tr><td colspan="8" class="empty">尚未体检</td></tr></tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>👀 预览（前 20 行）</h2>
+  <div class="scroll"><table id="preview"><thead></thead><tbody><tr><td class="empty">尚未体检</td></tr></tbody></table></div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), data=null;
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4400)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function render(d){
+    data=d;var s=d.summary||{};
+    document.getElementById("kRows").textContent=s.rows||0;
+    document.getElementById("kCols").textContent=s.columns||0;
+    document.getElementById("kBad").textContent=s.inconsistent||0;
+    document.getElementById("kEmpty").textContent=s.empty_cells||0;
+    document.getElementById("kDup").textContent=s.duplicate_rows||0;
+    document.getElementById("kMeta").textContent=(d.encoding||"?")+" / "+(d.delimiter==="\t"?"Tab":d.delimiter);
+    document.getElementById("note").textContent=s.truncated?"⚠ 行数超过上限，仅分析前 "+s.rows+" 行":(s.inconsistent||s.duplicate_rows?"⚠ 发现列数不一致或重复行，建议检查数据源":"");
+    document.getElementById("colBody").innerHTML=(d.columns||[]).map(function(c){
+      var top=(c.top||[]).map(function(x){return "<span class='tag t-cyan'>"+esc(x.value)+" ("+x.count+")</span>"}).join("");
+      var num=c.numeric?esc(c.numeric.min)+" ~ "+esc(c.numeric.max)+"（均值 "+esc(c.numeric.avg)+"）":"—";
+      return "<tr><td>"+(c.index+1)+"</td><td>"+esc(c.name)+'</td><td class="num">'+c.nonempty+'</td><td class="num">'+c.empty+'</td><td class="num">'+c.unique+'</td><td class="num">'+c.max_length+"</td><td>"+top+"</td><td>"+num+"</td></tr>";
+    }).join("")||'<tr><td colspan="8" class="empty">没有列</td></tr>';
+    var head=d.header||[];
+    document.querySelector("#preview thead").innerHTML="<tr>"+head.map(function(h){return "<th>"+esc(h)+"</th>"}).join("")+"</tr>";
+    document.querySelector("#preview tbody").innerHTML=(d.preview||[]).length?(d.preview||[]).map(function(row){
+      return "<tr>"+head.map(function(_,i){return "<td>"+esc(row[i]==null?"":row[i])+"</td>"}).join("")+"</tr>";
+    }).join(""):'<tr><td colspan="'+(head.length||1)+'" class="empty">没有数据行</td></tr>';
+    document.getElementById("btnMd").disabled=false;document.getElementById("btnJson").disabled=false;
+  }
+  document.getElementById("btnScan").addEventListener("click",function(){
+    var btn=this,p=document.getElementById("path").value.trim();
+    if(!p){toast("请先填写文件路径",true);return}
+    btn.disabled=true;btn.textContent="解析中…";
+    api("/scan",{path:p,encoding:document.getElementById("encoding").value,delimiter:document.getElementById("delimiter").value,has_header:document.getElementById("header").checked})
+      .then(function(d){render(d);toast("完成："+(d.summary.rows||0)+" 行 × "+(d.summary.columns||0)+" 列")})
+      .catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false;btn.textContent="🔍 体检"});
+  });
+  function exp(fmt){
+    api("/export",{format:fmt}).then(function(r){toast("已导出："+r.path)}).catch(function(e){toast(e.message,true)});
+  }
+  document.getElementById("btnMd").addEventListener("click",function(){exp("md")});
+  document.getElementById("btnJson").addEventListener("click",function(){exp("json")});
+})();
+</script>
+</body>
+</html>

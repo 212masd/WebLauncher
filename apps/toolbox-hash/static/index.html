@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🔐 文件校验台</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #root{flex:1;min-width:250px}#manifest{flex:1;min-width:250px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .kpis{display:flex;gap:26px;flex-wrap:wrap}.kpis div{min-width:120px}.kpis b{display:block;font-size:24px}.kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .num{text-align:right;white-space:nowrap}
+  .scroll{max-height:430px;overflow:auto}
+  .path{word-break:break-all;color:#cbd5e1}
+  code.hash{font-family:Consolas,monospace;font-size:11px;color:#a5f3fc;word-break:break-all}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  .warn{color:var(--amber);font-size:12px;margin-top:8px}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🔐 文件校验台</h1><div class="sub">批量哈希 · 导出清单 · 按清单复核改动（只读文件）</div></div>
+</header>
+
+<section class="card">
+  <div class="row">
+    <input id="root" type="text" placeholder="文件或目录绝对路径">
+    <input id="exts" type="text" placeholder="扩展名过滤，如 exe,dll（可空）" style="width:210px">
+    <select id="algo"><option value="sha256">SHA-256</option><option value="sha1">SHA-1</option><option value="md5">MD5</option></select>
+    <button class="btn" id="btnScan">🔍 计算哈希</button>
+  </div>
+  <div class="warn" id="note"></div>
+</section>
+
+<section class="card">
+  <div class="kpis">
+    <div><b id="kFiles">—</b><span>文件数</span></div>
+    <div><b id="kHashed">—</b><span>已计算</span></div>
+    <div><b id="kSkip">—</b><span>超限跳过</span></div>
+    <div><b id="kDup">—</b><span>同哈希组</span></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0">📋 哈希清单</h2>
+    <div class="row">
+      <button class="btn ghost" id="btnJson" disabled>导出 JSON 清单</button>
+      <button class="btn ghost" id="btnCsv" disabled>导出 CSV</button>
+    </div>
+  </div>
+  <div class="scroll" style="margin-top:10px">
+    <table><thead><tr><th>#</th><th>文件</th><th class="num">大小</th><th>修改时间</th><th>哈希</th></tr></thead>
+    <tbody id="fileBody"><tr><td colspan="5" class="empty">尚未计算</td></tr></tbody></table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>🧾 按清单复核</h2>
+  <div class="row">
+    <input id="manifest" type="text" placeholder="清单 JSON 的绝对路径（可由上方导出）">
+    <button class="btn" id="btnVerify">✅ 开始复核</button>
+  </div>
+  <div id="verifySummary" class="muted" style="margin-top:10px"></div>
+  <div class="scroll" style="margin-top:8px">
+    <table><thead><tr><th>状态</th><th>文件</th><th>期望</th><th>实际</th></tr></thead><tbody id="verifyBody"><tr><td colspan="4" class="empty">尚未复核</td></tr></tbody></table>
+  </div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast");
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4400)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function render(d){
+    var s=d.summary||{};
+    document.getElementById("kFiles").textContent=s.files||0;
+    document.getElementById("kHashed").textContent=s.hashed||0;
+    document.getElementById("kSkip").textContent=s.skipped||0;
+    document.getElementById("kDup").textContent=s.duplicate_groups||0;
+    document.getElementById("note").textContent=s.truncated?"⚠ 达到文件数上限或时间预算，结果可能不完整":"";
+    var rows=d.files||[];
+    document.getElementById("fileBody").innerHTML=rows.length?rows.map(function(r,i){
+      return "<tr><td>"+(i+1)+'</td><td class="path">'+esc(r.path)+'</td><td class="num">'+esc(r.size_human)+'</td><td>'+esc(r.mtime)+
+        '</td><td><code class="hash">'+(r.hash?esc(r.hash):'<span class="tag t-amber">已跳过</span>')+"</code></td></tr>";
+    }).join(""):'<tr><td colspan="5" class="empty">未找到文件</td></tr>';
+    ["btnJson","btnCsv"].forEach(function(id){document.getElementById(id).disabled=!rows.length});
+  }
+  function manifest(fmt){
+    api("/manifest",{format:fmt}).then(function(r){document.getElementById("manifest").value=r.path;toast("清单已导出："+r.path)})
+      .catch(function(e){toast(e.message,true)});
+  }
+  document.getElementById("btnScan").addEventListener("click",function(){
+    var btn=this,root=document.getElementById("root").value.trim();
+    if(!root){toast("请先填写路径",true);return}
+    btn.disabled=true;btn.textContent="计算中…";
+    api("/scan",{root:root,exts:document.getElementById("exts").value.trim(),algo:document.getElementById("algo").value})
+      .then(function(d){render(d);toast("完成：已计算 "+d.summary.hashed+" 个文件")})
+      .catch(function(e){toast(e.message,true)})
+      .then(function(){btn.disabled=false;btn.textContent="🔍 计算哈希"});
+  });
+  document.getElementById("btnJson").addEventListener("click",function(){manifest("json")});
+  document.getElementById("btnCsv").addEventListener("click",function(){manifest("csv")});
+  document.getElementById("btnVerify").addEventListener("click",function(){
+    var btn=this,p=document.getElementById("manifest").value.trim();
+    if(!p){toast("请先填写清单路径",true);return}
+    btn.disabled=true;btn.textContent="复核中…";
+    api("/verify",{manifest_path:p}).then(function(r){
+      document.getElementById("verifySummary").innerHTML="共 "+r.checked+" 个：<span class='tag t-green'>正常 "+r.ok_count+"</span><span class='tag t-red'>缺失 "+r.missing+"</span><span class='tag t-amber'>不一致 "+r.mismatch+"</span>";
+      document.getElementById("verifyBody").innerHTML=(r.results||[]).map(function(x){
+        var tag=x.status==="ok"?'<span class="tag t-green">正常</span>':(x.status==="missing"?'<span class="tag t-red">缺失</span>':'<span class="tag t-amber">不一致</span>');
+        return "<tr><td>"+tag+'</td><td class="path">'+esc(x.path)+'</td><td><code class="hash">'+esc(x.expected||"")+'</code></td><td><code class="hash">'+esc(x.actual||"—")+"</code></td></tr>";
+      }).join("")||'<tr><td colspan="4" class="empty">无结果</td></tr>';
+      toast(r.ok?"复核通过：全部一致":("复核发现 "+r.missing+" 缺失 / "+r.mismatch+" 不一致"),!r.ok);
+    }).catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false;btn.textContent="✅ 开始复核"});
+  });
+})();
+</script>
+</body>
+</html>

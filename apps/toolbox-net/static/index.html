@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📡 网络诊断</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select,textarea{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  .grow{flex:1;min-width:240px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted);padding:8px 16px;border-radius:999px;cursor:pointer;font-size:13px}
+  .tabs button.on{background:rgba(99,102,241,.22);border-color:rgba(99,102,241,.55);color:#e0e7ff}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .num{text-align:right;white-space:nowrap}
+  .scroll{max-height:380px;overflow:auto}
+  .path{word-break:break-all;color:#cbd5e1}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  pre{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:12px;max-height:300px}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header><h1>📡 网络诊断</h1><div class="sub">DNS · TCP 端口 · HTTP 探活 · 本机地址（只探测显式填写的目标）</div></header>
+
+<div class="tabs">
+  <button class="on" data-tab="dns">DNS</button><button data-tab="tcp">TCP</button>
+  <button data-tab="http">HTTP</button><button data-tab="local">本机</button>
+</div>
+
+<section class="card tab" id="tab-dns">
+  <h2>DNS 解析</h2>
+  <div class="row"><input id="dnsHost" class="grow" placeholder="域名或 IP，例如 example.com"><button class="btn" id="btnDns">🔎 解析</button></div>
+  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>地址</th><th>类型</th><th>反向解析</th></tr></thead><tbody id="dnsBody"><tr><td colspan="3" class="empty">尚未解析</td></tr></tbody></table></div>
+</section>
+
+<section class="card tab" id="tab-tcp" style="display:none">
+  <h2>TCP 端口连通性</h2>
+  <div class="row">
+    <input id="tcpHost" class="grow" placeholder="主机，例如 127.0.0.1">
+    <input id="tcpPorts" placeholder="端口，如 80,443,8000-8010" style="width:220px">
+    <label class="muted">超时(s) <input id="tcpTimeout" type="number" value="1.5" step="0.5" min="0.2" max="10" style="width:80px"></label>
+    <button class="btn" id="btnTcp">🔌 探测</button>
+  </div>
+  <div class="muted" id="tcpMeta" style="margin-top:8px"></div>
+  <div class="scroll" style="margin-top:8px"><table><thead><tr><th>端口</th><th>状态</th><th class="num">延迟</th><th>错误</th></tr></thead><tbody id="tcpBody"><tr><td colspan="4" class="empty">尚未探测</td></tr></tbody></table></div>
+</section>
+
+<section class="card tab" id="tab-http" style="display:none">
+  <h2>HTTP 探活</h2>
+  <div class="row">
+    <input id="httpUrl" class="grow" placeholder="http:// 或 https:// 地址">
+    <select id="httpMethod"><option>HEAD</option><option>GET</option><option>OPTIONS</option></select>
+    <label class="muted">超时(s) <input id="httpTimeout" type="number" value="5" min="1" max="10" style="width:80px"></label>
+    <button class="btn" id="btnHttp">🌐 探测</button>
+  </div>
+  <div id="httpResult" style="margin-top:10px"></div>
+</section>
+
+<section class="card tab" id="tab-local" style="display:none">
+  <h2>本机地址</h2>
+  <div class="row"><button class="btn" id="btnLocal">🖥️ 读取本机信息</button></div>
+  <div id="localResult" style="margin-top:10px"></div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast");
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toastEl.style.display="block";toastEl._t=setTimeout(function(){toastEl.style.display="none"},4200)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  document.querySelectorAll(".tabs button").forEach(function(b){
+    b.addEventListener("click",function(){
+      document.querySelectorAll(".tabs button").forEach(function(x){x.classList.remove("on")});
+      b.classList.add("on");
+      ["dns","tcp","http","local"].forEach(function(t){document.getElementById("tab-"+t).style.display=(t===b.getAttribute("data-tab"))?"block":"none"});
+    });
+  });
+  document.getElementById("btnDns").addEventListener("click",function(){
+    var h=document.getElementById("dnsHost").value.trim();if(!h){toast("请填写域名",true);return}
+    api("/dns",{host:h}).then(function(d){
+      if(!d.ok){toast(d.error||"解析失败",true);return}
+      document.getElementById("dnsBody").innerHTML=(d.addresses||[]).map(function(a){
+        return "<tr><td class='path'>"+esc(a.address)+"</td><td><span class='tag t-cyan'>"+esc(a.family)+"</span></td><td>"+esc(a.reverse||"—")+"</td></tr>";
+      }).join("")||'<tr><td colspan="3" class="empty">没有地址</td></tr>';
+      toast("解析完成："+d.count+" 个地址，耗时 "+d.elapsed_ms+" ms");
+    }).catch(function(e){toast(e.message,true)});
+  });
+  document.getElementById("btnTcp").addEventListener("click",function(){
+    var host=document.getElementById("tcpHost").value.trim(),ports=document.getElementById("tcpPorts").value.trim();
+    if(!host||!ports){toast("请填写主机和端口",true);return}
+    var btn=this;btn.disabled=true;
+    api("/tcp",{host:host,ports:ports,timeout:parseFloat(document.getElementById("tcpTimeout").value||"1.5")}).then(function(d){
+      document.getElementById("tcpMeta").textContent="共 "+d.results.length+" 个端口，开放 "+d.open+" 个，总耗时 "+d.elapsed_ms+" ms";
+      document.getElementById("tcpBody").innerHTML=(d.results||[]).map(function(r){
+        var tag=r.status==="open"?'<span class="tag t-green">开放</span>':(r.status==="closed"?'<span class="tag t-red">拒绝</span>':(r.status==="timeout"?'<span class="tag t-amber">超时</span>':'<span class="tag t-red">错误</span>'));
+        return "<tr><td>"+r.port+"</td><td>"+tag+'</td><td class="num">'+(r.latency_ms==null?"—":r.latency_ms+" ms")+"</td><td>"+esc(r.error||"")+"</td></tr>";
+      }).join("");
+    }).catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  });
+  document.getElementById("btnHttp").addEventListener("click",function(){
+    var url=document.getElementById("httpUrl").value.trim();if(!url){toast("请填写 URL",true);return}
+    var btn=this;btn.disabled=true;
+    api("/http",{url:url,method:document.getElementById("httpMethod").value,timeout:parseFloat(document.getElementById("httpTimeout").value||"5")}).then(function(d){
+      var ok=d.ok&&d.status&&d.status<400;
+      var html="<div class='row'><span class='tag "+(ok?"t-green":"t-red")+"'>"+(d.status||"失败")+" "+esc(d.reason||"")+"</span><span class='tag t-cyan'>"+d.elapsed_ms+" ms</span><span class='muted'>"+esc(d.final_url||d.url)+"</span></div>";
+      if(d.error)html+="<div class='warn'>"+esc(d.error)+"</div>";
+      if(d.headers){html+="<div class='scroll' style='margin-top:8px'><table><thead><tr><th>响应头</th><th>值</th></tr></thead><tbody>"+Object.keys(d.headers).map(function(k){return "<tr><td>"+esc(k)+"</td><td class='path'>"+esc(d.headers[k])+"</td></tr>"}).join("")+"</tbody></table></div>"}
+      if(d.body_preview)html+="<pre>"+esc(d.body_preview)+"</pre>";
+      document.getElementById("httpResult").innerHTML=html;
+    }).catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  });
+  document.getElementById("btnLocal").addEventListener("click",function(){
+    api("/local",{}).then(function(d){
+      document.getElementById("localResult").innerHTML="<div class='muted'>主机名："+esc(d.hostname)+"<br>FQDN："+esc(d.fqdn)+"</div><div class='scroll' style='margin-top:8px'><table><thead><tr><th>地址</th><th>类型</th></tr></thead><tbody>"+(d.addresses||[]).map(function(a){return "<tr><td class='path'>"+esc(a.address)+"</td><td><span class='tag t-cyan'>"+esc(a.family)+"</span></td></tr>"}).join("")+"</tbody></table></div>";
+    }).catch(function(e){toast(e.message,true)});
+  });
+})();
+</script>
+</body>
+</html>

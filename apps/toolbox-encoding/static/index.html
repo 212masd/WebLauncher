@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🔤 文本编码侦探</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select,textarea{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  #root{flex:1;min-width:240px}#path{flex:1;min-width:240px}
+  textarea{width:100%;resize:vertical;font-family:Consolas,monospace;font-size:12px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:14px;padding:9px 16px;border-radius:12px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.3)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .btn.danger{background:linear-gradient(135deg,#ef4444,#f97316)}
+  .kpis{display:flex;gap:24px;flex-wrap:wrap}.kpis div{min-width:110px}.kpis b{display:block;font-size:22px}.kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .num{text-align:right;white-space:nowrap}
+  .scroll{max-height:400px;overflow:auto}
+  .path{word-break:break-all;color:#cbd5e1}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  .muted{color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+  .warn{color:var(--amber);font-size:12px;margin-top:8px}
+  .planbox{border:1px dashed rgba(251,191,36,.4);border-radius:12px;padding:12px;margin-top:10px;background:rgba(251,191,36,.04)}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:380px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🔤 文本编码侦探</h1><div class="sub">识别编码 / BOM / 换行 · 预览后转换 · 自动备份 · 可还原</div></div>
+  <button class="btn ghost" id="btnExport" disabled>📄 导出扫描 CSV</button>
+</header>
+
+<section class="card">
+  <div class="row">
+    <input id="root" type="text" placeholder="目录绝对路径">
+    <input id="exts" type="text" placeholder="扩展名过滤（可空=默认集合）" style="width:240px">
+    <button class="btn" id="btnScan">🔍 扫描编码</button>
+  </div>
+  <div class="warn" id="note"></div>
+</section>
+
+<section class="card">
+  <div class="kpis"><div><b id="kFiles">—</b><span>文件数</span></div><div><b id="kBinary">—</b><span>二进制</span></div><div><b id="kLow">—</b><span>低置信度</span></div><div><b id="kTypes">—</b><span>编码种类</span></div></div>
+</section>
+
+<section class="card">
+  <h2>📋 扫描结果</h2>
+  <div class="scroll" style="margin-top:10px">
+    <table><thead><tr><th>编码</th><th>文件</th><th>换行</th><th class="num">非ASCII</th><th class="num">大小</th><th></th></tr></thead><tbody id="body"><tr><td colspan="6" class="empty">尚未扫描</td></tr></tbody></table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>🔁 转换预览</h2>
+  <div class="row">
+    <input id="path" type="text" placeholder="目标文件绝对路径（点击上表“转换”可填入）">
+    <select id="target"><option value="utf-8">UTF-8</option><option value="utf-8-sig">UTF-8 with BOM</option><option value="gbk">GBK</option></select>
+    <select id="newline"><option value="keep">保持换行</option><option value="crlf">CRLF</option><option value="lf">LF</option></select>
+    <button class="btn" id="btnPreview">👁️ 预览</button>
+  </div>
+  <div id="previewBox" style="display:none;margin-top:12px">
+    <div class="muted" id="previewMeta"></div>
+    <textarea id="previewText" rows="9" readonly style="margin-top:8px"></textarea>
+    <div class="planbox">
+      <div class="row">
+        <span class="muted">确认文本：</span>
+        <input id="confirm" placeholder="确认转换编码" style="flex:1;min-width:200px">
+        <button class="btn danger" id="btnApply">💾 写回文件</button>
+      </div>
+      <div class="warn">写回前自动备份为 <code>&lt;文件名&gt;.bak_时间戳</code>；转换后可在下方历史里还原。</div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>↩️ 转换历史</h2>
+  <div class="scroll"><table><thead><tr><th>时间</th><th>文件</th><th>从 → 到</th><th>状态</th><th></th></tr></thead><tbody id="history"><tr><td colspan="5" class="empty">暂无记录</td></tr></tbody></table></div>
+</section>
+
+<div id="toast"></div>
+<script>
+(function(){
+  "use strict";
+  var API="api", toastEl=document.getElementById("toast"), token="", lastRows=[];
+  function toast(msg,err){toastEl.textContent=msg;toastEl.className=err?"err":"";toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.style.display="none"},4600)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function api(path,body){
+    var opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+    return fetch(API+path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+      if(r.status===401) throw new Error("未登录或会话已过期，请先登录 WebLauncher 控制台");
+      if(!r.ok) throw new Error(j.detail||("HTTP "+r.status));return j;})});
+  }
+  function encTag(e){
+    var cls=/gbk/.test(e)?"t-amber":(/unknown|binary/.test(e)?"t-red":"t-cyan");
+    return "<span class='tag "+cls+"'>"+esc(e)+"</span>";
+  }
+  function render(d){
+    var s=d.summary||{};lastRows=d.rows||[];
+    document.getElementById("kFiles").textContent=s.files||0;
+    document.getElementById("kBinary").textContent=s.binary||0;
+    document.getElementById("kLow").textContent=s.low_confidence||0;
+    document.getElementById("kTypes").textContent=Object.keys(s.by_encoding||{}).length;
+    document.getElementById("note").textContent=s.truncated?"⚠ 达到文件数上限或时间预算，结果可能不完整":"";
+    document.getElementById("btnExport").disabled=!lastRows.length;
+    document.getElementById("body").innerHTML=lastRows.length?lastRows.map(function(r){
+      return "<tr><td>"+encTag(r.encoding)+(r.bom?'<span class="tag t-green">BOM</span>':"")+'</td><td class="path">'+esc(r.path)+'</td><td>'+esc(r.newline)+
+        '</td><td class="num">'+r.nonascii+'</td><td class="num">'+esc(r.size_human)+'</td><td><button class="btn ghost pick" data-path="'+esc(r.path)+'">转换</button></td></tr>';
+    }).join(""):'<tr><td colspan="6" class="empty">未找到文本文件</td></tr>';
+  }
+  function renderHistory(){
+    api("/history").then(function(d){
+      var rows=d.records||[];
+      document.getElementById("history").innerHTML=rows.length?rows.map(function(r){
+        return "<tr><td>"+esc(r.ts)+'</td><td class="path">'+esc(r.path)+'</td><td>'+esc(r.from)+" → "+esc(r.to)+
+          '</td><td>'+(r.restored?'<span class="tag t-green">已还原</span>':'<span class="tag t-amber">可还原</span>')+
+          '</td><td>'+(r.restored?"":'<button class="btn ghost restore" data-id="'+esc(r.id)+'">还原</button>')+"</td></tr>";
+      }).join(""):'<tr><td colspan="5" class="empty">暂无记录</td></tr>';
+    }).catch(function(){});
+  }
+  document.getElementById("btnScan").addEventListener("click",function(){
+    var btn=this,root=document.getElementById("root").value.trim();
+    if(!root){toast("请先填写目录路径",true);return}
+    btn.disabled=true;btn.textContent="扫描中…";
+    api("/scan",{root:root,exts:document.getElementById("exts").value.trim()})
+      .then(function(d){render(d);toast("扫描完成："+(d.summary.files||0)+" 个文件")})
+      .catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false;btn.textContent="🔍 扫描编码"});
+  });
+  document.getElementById("body").addEventListener("click",function(ev){
+    var b=ev.target.closest?ev.target.closest(".pick"):null;if(!b)return;
+    document.getElementById("path").value=b.getAttribute("data-path");
+    document.getElementById("path").scrollIntoView({behavior:"smooth",block:"center"});
+  });
+  document.getElementById("btnPreview").addEventListener("click",function(){
+    var p=document.getElementById("path").value.trim();if(!p){toast("请先选择文件",true);return}
+    var btn=this;btn.disabled=true;
+    api("/preview",{path:p,target:document.getElementById("target").value,newline:document.getElementById("newline").value})
+      .then(function(d){token=d.token;document.getElementById("previewBox").style.display="block";
+        document.getElementById("previewMeta").textContent="当前："+d.from+"（BOM："+(d.bom||"无")+"） → "+d.to+" / "+d.newline+"；大小 "+d.size_before+" → "+d.size_after+" 字节"+(d.truncated_preview?"（预览已截断）":"");
+        document.getElementById("previewText").value=d.preview||"";document.getElementById("confirm").value="";
+      }).catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  });
+  document.getElementById("btnApply").addEventListener("click",function(){
+    if(!token){toast("请先预览",true);return}
+    var btn=this;btn.disabled=true;
+    api("/apply",{token:token,confirm:document.getElementById("confirm").value.trim()}).then(function(r){
+      toast("已转换并备份："+r.backup);token="";document.getElementById("previewBox").style.display="none";renderHistory();
+    }).catch(function(e){toast(e.message,true)}).then(function(){btn.disabled=false});
+  });
+  document.getElementById("history").addEventListener("click",function(ev){
+    var b=ev.target.closest?ev.target.closest(".restore"):null;if(!b)return;
+    var txt=prompt("还原会用备份覆盖当前文件，请输入「确认还原」：");
+    if(txt===null)return;
+    api("/restore",{record_id:b.getAttribute("data-id"),confirm:txt.trim()})
+      .then(function(r){toast("已还原："+r.path);renderHistory()}).catch(function(e){toast(e.message,true)});
+  });
+  document.getElementById("btnExport").addEventListener("click",function(){
+    api("/export",{rows:lastRows}).then(function(r){toast("已导出："+r.path)}).catch(function(e){toast(e.message,true)});
+  });
+  renderHistory();
+})();
+</script>
+</body>
+</html>
