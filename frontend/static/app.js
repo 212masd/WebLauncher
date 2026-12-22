@@ -1,8 +1,11 @@
 /* WebLauncher · 前端逻辑 */
 const $ = s => document.querySelector(s);
 const el = (t, cls, html) => { const n = document.createElement(t); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
+  c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const state = { apps: [], cats: [], emoji: {}, gradient: {}, cat: "全部", q: "" };
+const state = { apps: [], cats: [], emoji: {}, gradient: {}, cat: "全部", q: "",
+  plugins: [], pluginCat: null, pluginQ: "" };
 
 async function api(path, body, method) {
   const res = await fetch(path, {
@@ -217,48 +220,280 @@ async function openDrawer() {
   renderDrawer(data);
 }
 
-/* ---------- 主界面插件卡片 ---------- */
+/* ---------- 插件中心：分类总览 → 分类内插件 ---------- */
+const PC = window.WL_PLUGIN_CATS || { order: [], cats: {}, map: {}, keywords: {} };
+const PLUGIN_RECENT_KEY = "wl_plugin_recent";
+
+function pluginCatMeta(id) {
+  return (PC.cats && PC.cats[id]) || {
+    name: id || "其他", icon: "✨", desc: "",
+    gradient: "linear-gradient(135deg,#6366f1,#22d3ee)"
+  };
+}
+function pluginCatOf(p) {
+  if (PC.map && PC.map[p.name]) return PC.map[p.name];
+  if (p.group === "legacy") return "apps";
+  const text = [p.name, p.title, p.description].join(" ").toLowerCase();
+  for (const id of (PC.order || [])) {
+    if (id === "other") continue;
+    const kws = (PC.keywords && PC.keywords[id]) || [];
+    if (kws.some(k => text.indexOf(String(k).toLowerCase()) >= 0)) return id;
+  }
+  return "other";
+}
+function pluginCats() {
+  return (PC.order || []).filter(id => state.plugins.some(p => p._cat === id));
+}
+function pluginCount(id) {
+  return state.plugins.filter(p => p._cat === id).length;
+}
+function pluginByCat(id) {
+  return state.plugins.filter(p => p._cat === id)
+    .sort((a, b) => String(a.title || a.name).localeCompare(String(b.title || b.name), "zh-CN"));
+}
+function pluginMatch(p, q) {
+  if (!q) return true;
+  const meta = pluginCatMeta(p._cat);
+  const hay = [p.name, p.title, p.description, meta.name].join(" ").toLowerCase();
+  return hay.indexOf(q) >= 0;
+}
+function pluginBadge(p) {
+  if (p.group === "toolbox") return '<span class="plug-badge">🧰 工具箱</span>';
+  if (p.group === "legacy") return '<span class="plug-badge legacy">♻️ 已收编</span>';
+  return "";
+}
+function pluginRecent() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(PLUGIN_RECENT_KEY) || "[]");
+    return Array.isArray(arr) ? arr.filter(x => typeof x === "string") : [];
+  } catch (e) { return []; }
+}
+function rememberPlugin(name) {
+  try {
+    const arr = pluginRecent().filter(x => x !== name);
+    arr.unshift(name);
+    localStorage.setItem(PLUGIN_RECENT_KEY, JSON.stringify(arr.slice(0, 10)));
+  } catch (e) { /* localStorage 不可用时忽略 */ }
+}
+function openPlugin(p, newTab) {
+  rememberPlugin(p.name);
+  const url = `/apps/${encodeURIComponent(p.name)}/`;
+  if (newTab) window.open(url, "_blank", "noopener");
+  else location.href = url;
+}
+function pluginHashCat() {
+  const m = String(location.hash || "").match(/^#plugins\/([A-Za-z0-9_-]+)$/);
+  return m ? m[1] : null;
+}
+function setPluginRoute(cat) {
+  const target = cat ? `#plugins/${cat}` : "#plugins";
+  if (String(location.hash || "") === target) {
+    renderPluginHub();
+    renderPluginSidebar();
+  } else {
+    location.hash = target;
+  }
+}
+function applyPluginRoute() {
+  const h = String(location.hash || "");
+  if (!h.startsWith("#plugins")) return;
+  const cat = pluginHashCat();
+  state.pluginCat = (cat && PC.cats && PC.cats[cat]) ? cat : null;
+  state.pluginQ = "";
+  const input = $("#plugin-search");
+  if (input) input.value = "";
+  renderPluginHub();
+  renderPluginSidebar();
+  const sec = $("#plugin-section");
+  if (sec && !sec.classList.contains("hidden")) {
+    sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+function pluginHeadMeta() {
+  const elCount = $("#plugin-count");
+  if (!elCount) return;
+  const total = state.plugins.length;
+  const cats = pluginCats().length;
+  elCount.textContent = `共 ${total} 个插件 · ${cats} 个分类`;
+}
+function renderPluginList(list, showCat) {
+  const grid = $("#plugin-grid");
+  grid.className = "plugin-list";
+  grid.innerHTML = "";
+  if (!list.length) {
+    grid.innerHTML = '<div class="empty">没有匹配的插件</div>';
+    return;
+  }
+  for (const p of list) {
+    const row = el("div", "plugin-row" + (p.error ? " plugin-error" : ""));
+    row.dataset.name = p.name;
+    const catTag = showCat ? `<span class="p-cat">${esc(pluginCatMeta(p._cat).name)}</span>` : "";
+    row.innerHTML = `
+      <div class="p-icon">${esc(p.icon || "🧩")}</div>
+      <div class="p-body">
+        <div class="p-title">${esc(p.title || p.name)}${pluginBadge(p)}${catTag}</div>
+        <div class="p-desc">${esc(p.error ? "⚠️ " + p.error : (p.description || p.name))}</div>
+      </div>
+      <div class="p-actions">
+        <button class="btn primary" data-act="open">打开</button>
+        <a class="btn ghost" data-act="new" href="/apps/${encodeURIComponent(p.name)}/" target="_blank" rel="noopener" title="新标签页打开">↗</a>
+      </div>`;
+    row.querySelector('[data-act="open"]').onclick = e => { e.stopPropagation(); openPlugin(p); };
+    row.querySelector('[data-act="new"]').onclick = e => { e.stopPropagation(); rememberPlugin(p.name); };
+    row.onclick = () => openPlugin(p);
+    grid.appendChild(row);
+  }
+}
+function renderPluginOverview() {
+  $("#plugin-back").classList.add("hidden");
+  $("#plugin-crumb").classList.add("hidden");
+  const bar = $("#plugin-cat-bar");
+  bar.classList.add("hidden");
+  bar.innerHTML = "";
+  const grid = $("#plugin-grid");
+  grid.className = "plugin-cats";
+  grid.innerHTML = "";
+  const recent = pluginRecent().map(n => state.plugins.find(p => p.name === n))
+    .filter(Boolean).slice(0, 6);
+  if (recent.length) {
+    const box = el("div", "plugin-recent");
+    box.innerHTML = '<span class="recent-label">🕘 最近使用</span>' + recent.map(p =>
+      `<button class="recent-chip" data-name="${esc(p.name)}">${esc(p.icon || "🧩")} ${esc(p.title || p.name)}</button>`).join("");
+    box.querySelectorAll(".recent-chip").forEach(b => {
+      b.onclick = () => {
+        const p = state.plugins.find(x => x.name === b.dataset.name);
+        if (p) openPlugin(p);
+      };
+    });
+    grid.appendChild(box);
+  }
+  const cats = pluginCats();
+  if (!cats.length) {
+    renderPluginList(state.plugins, true);
+    return;
+  }
+  for (const id of cats) {
+    const meta = pluginCatMeta(id);
+    const list = pluginByCat(id);
+    const card = el("button", "cat-card");
+    card.type = "button";
+    card.dataset.cat = id;
+    card.innerHTML = `
+      <span class="cat-icon" style="background:${meta.gradient || "linear-gradient(135deg,#6366f1,#22d3ee)"}">${esc(meta.icon || "✨")}</span>
+      <span class="cat-main">
+        <span class="cat-title">${esc(meta.name)}<span class="cat-count">${list.length}</span></span>
+        <span class="cat-desc">${esc(meta.desc || "")}</span>
+        <span class="cat-samples">${list.slice(0, 3).map(p => esc(p.title || p.name)).join(" · ")}</span>
+      </span>
+      <span class="cat-go">→</span>`;
+    card.onclick = () => gotoPluginCat(id);
+    grid.appendChild(card);
+  }
+}
+function renderPluginCategory() {
+  const id = state.pluginCat;
+  if (!PC.cats || !PC.cats[id]) {
+    state.pluginCat = null;
+    return renderPluginOverview();
+  }
+  const meta = pluginCatMeta(id);
+  const list = pluginByCat(id);
+  $("#plugin-back").classList.remove("hidden");
+  const crumb = $("#plugin-crumb");
+  crumb.classList.remove("hidden");
+  crumb.innerHTML = `<a href="#plugins">🧩 插件应用</a><span class="crumb-sep">/</span><strong>${esc(meta.icon)} ${esc(meta.name)}</strong><span class="crumb-count">${list.length} 个</span>`;
+  const bar = $("#plugin-cat-bar");
+  bar.classList.remove("hidden");
+  bar.innerHTML = "";
+  for (const cid of pluginCats()) {
+    const cm = pluginCatMeta(cid);
+    const chip = el("div", "chip" + (cid === id ? " active" : ""),
+      `${esc(cm.icon)} ${esc(cm.name)} <small>${pluginCount(cid)}</small>`);
+    chip.onclick = () => gotoPluginCat(cid);
+    bar.appendChild(chip);
+  }
+  renderPluginList(list, false);
+}
+function renderPluginSearch() {
+  const q = state.pluginQ.trim();
+  const list = state.plugins.filter(p => pluginMatch(p, q.toLowerCase()))
+    .sort((a, b) => String(a.title || a.name).localeCompare(String(b.title || b.name), "zh-CN"));
+  $("#plugin-back").classList.add("hidden");
+  const crumb = $("#plugin-crumb");
+  crumb.classList.remove("hidden");
+  crumb.innerHTML = `<strong>🔎 搜索：${esc(q)}</strong><span class="crumb-count">${list.length} 个</span>`;
+  const bar = $("#plugin-cat-bar");
+  bar.classList.add("hidden");
+  bar.innerHTML = "";
+  renderPluginList(list, true);
+}
+function renderPluginHub() {
+  pluginHeadMeta();
+  const q = state.pluginQ.trim();
+  if (q) return renderPluginSearch();
+  if (state.pluginCat) return renderPluginCategory();
+  renderPluginOverview();
+}
+function gotoPluginCat(id) {
+  state.pluginQ = "";
+  const input = $("#plugin-search");
+  if (input) input.value = "";
+  setPluginRoute(id);
+}
+function syncNavActive() {
+  const pluginView = String(location.hash || "").startsWith("#plugins") ||
+    !!state.pluginCat || !!state.pluginQ.trim();
+  const appsLink = $("#nav-apps");
+  if (appsLink) appsLink.classList.toggle("active", !pluginView);
+}
+function renderPluginSidebar() {
+  const side = $("#side-plugins");
+  if (!side) return;
+  const cats = pluginCats();
+  const overviewActive = String(location.hash || "").startsWith("#plugins") &&
+    !state.pluginCat && !state.pluginQ.trim();
+  side.innerHTML = '<li class="nav-header">插件分类</li>' +
+    `<li class="nav-item"><a href="#plugins" class="nav-link${overviewActive ? " active" : ""}">
+       <i class="nav-icon fas fa-th-large"></i><p>全部插件 <span class="right badge badge-secondary">${state.plugins.length}</span></p></a></li>` +
+    cats.map(id => {
+      const m = pluginCatMeta(id);
+      const active = state.pluginCat === id && !state.pluginQ.trim();
+      return `<li class="nav-item"><a href="#plugins/${id}" class="nav-link${active ? " active" : ""}">
+        <i class="nav-icon">${esc(m.icon)}</i><p>${esc(m.name)} <span class="right badge badge-secondary">${pluginCount(id)}</span></p></a></li>`;
+    }).join("");
+  side.querySelectorAll('a[href^="#plugins"]').forEach(a => {
+    a.addEventListener("click", () => {
+      state.pluginQ = "";
+      const input = $("#plugin-search");
+      if (input) input.value = "";
+      setTimeout(() => {
+        if (String(location.hash || "").startsWith("#plugins")) applyPluginRoute();
+      }, 0);
+    });
+  });
+  syncNavActive();
+}
 async function loadPlugins() {
-  const sec = $("#plugin-section"), grid = $("#plugin-grid");
+  const sec = $("#plugin-section");
   try {
     const list = (await api("/apps")) || [];
-    if (!list.length) { sec.classList.add("hidden"); return; }
-    sec.classList.remove("hidden");
-    grid.innerHTML = "";
-    for (const p of list) {
-      const card = el("div", "card plugin-card");
-      const badge = p.group === "toolbox"
-        ? `<span class="plug-badge">🧰 工具箱</span>`
-        : (p.group === "legacy" ? `<span class="plug-badge legacy">♻️ 已收编</span>` : "");
-      card.innerHTML = `
-        <div class="strip" style="background:linear-gradient(135deg,#6366f1,#22d3ee)"></div>
-        <div class="icon">${p.icon || "🧩"}</div>
-        <h3 title="${p.title || p.name}">${p.title || p.name} ${badge}</h3>
-        <p title="${p.description || ''}">${p.description || p.name}</p>
-        <div class="actions">
-          <button class="btn primary" data-act="open">打开</button>
-          <a class="btn" href="/apps/${p.name}/" target="_blank">新标签页</a>
-        </div>`;
-      card.querySelector('[data-act="open"]').onclick = e => {
-        e.stopPropagation(); location.href = `/apps/${p.name}/`;
-      };
-      card.onclick = () => { location.href = `/apps/${p.name}/`; };
-      if (p.error) {
-        card.classList.add("plugin-error");
-        card.querySelector("p").textContent = "⚠️ " + p.error;
-      }
-      grid.appendChild(card);
+    state.plugins = list.map(p => Object.assign({}, p, { _cat: pluginCatOf(p) }));
+    if (!list.length) {
+      sec.classList.add("hidden");
+      syncNavActive();
+      return;
     }
-    // 侧边栏同步列出已加载插件（模板原生 nav-sidebar 结构）
-    const side = $("#side-plugins");
-    if (side) {
-      side.innerHTML = '<li class="nav-header">已加载插件</li>' + list.map(p =>
-        `<li class="nav-item"><a href="/apps/${p.name}/" class="nav-link">
-           <i class="nav-icon ${p.group === "toolbox" ? "fas fa-wrench" : "far fa-circle"}"></i>
-           <p>${p.title || p.name}</p></a></li>`).join("");
+    sec.classList.remove("hidden");
+    const hashCat = pluginHashCat();
+    state.pluginCat = (hashCat && PC.cats && PC.cats[hashCat]) ? hashCat : null;
+    renderPluginHub();
+    renderPluginSidebar();
+    if (state.pluginCat) {
+      setTimeout(() => sec.scrollIntoView({ block: "start" }), 0);
     }
   } catch (e) {
     sec.classList.add("hidden");
+    syncNavActive();
   }
 }
 
@@ -294,6 +529,59 @@ document.addEventListener("keydown", e => {
     searchEl.select();
   }
   if (e.key === "Escape" && !$("#wl-modal").classList.contains("hidden")) closeEdit();
+});
+
+/* ---------- 插件区事件：搜索 / 返回 / hash 路由 ---------- */
+const pluginSearchEl = $("#plugin-search");
+let pluginIme = false;
+if (pluginSearchEl) {
+  pluginSearchEl.addEventListener("compositionstart", () => { pluginIme = true; });
+  pluginSearchEl.addEventListener("compositionend", e => {
+    pluginIme = false;
+    state.pluginQ = e.target.value;
+    renderPluginHub();
+    renderPluginSidebar();
+  });
+  pluginSearchEl.addEventListener("input", e => {
+    if (pluginIme || e.isComposing) return;
+    state.pluginQ = e.target.value;
+    renderPluginHub();
+    renderPluginSidebar();
+  });
+  pluginSearchEl.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      pluginSearchEl.value = "";
+      state.pluginQ = "";
+      renderPluginHub();
+      renderPluginSidebar();
+      pluginSearchEl.blur();
+    }
+  });
+}
+const pluginBackEl = $("#plugin-back");
+if (pluginBackEl) {
+  pluginBackEl.onclick = () => {
+    state.pluginQ = "";
+    if (pluginSearchEl) pluginSearchEl.value = "";
+    setPluginRoute(null);
+  };
+}
+window.addEventListener("hashchange", () => {
+  const h = String(location.hash || "");
+  if (h.startsWith("#plugins")) {
+    applyPluginRoute();
+  } else if (state.pluginCat || state.pluginQ.trim()) {
+    // 浏览器后退到无 hash / 其他锚点时，回到分类总览，避免视图与地址不一致
+    state.pluginCat = null;
+    state.pluginQ = "";
+    const input = $("#plugin-search");
+    if (input) input.value = "";
+    renderPluginHub();
+    renderPluginSidebar();
+  } else {
+    syncNavActive();
+  }
 });
 
 $("#wl-modal-close").onclick = closeEdit;
