@@ -68,6 +68,8 @@ PROBE = r"""
     sidebarHidden:(function(){var s=document.querySelector('.main-sidebar');
       return s?getComputedStyle(s).display==='none'||getComputedStyle(s).position!=='fixed':null;})(),
     cards:document.querySelectorAll('.card').length,
+    pluginCats:document.querySelectorAll('#plugin-grid .cat-card').length,
+    pluginRows:document.querySelectorAll('#plugin-grid .plugin-row').length,
     hasHamburger:!!document.querySelector('[data-widget="pushmenu"],.pushmenu,.navbar-toggler'),
     title:document.title
   };
@@ -118,7 +120,13 @@ def main():
             report[tag] = {}
             for pname, path in pages:
                 cdp.call("Page.navigate", url=BASE + path)
-                time.sleep(1.6)
+                # /api/apps 在 200+ 应用时要 1s 以上，固定等待会让首屏截图为空；
+                # 改为轮询首屏卡片就绪（最多 20s），再做探测。
+                for _ in range(100):
+                    if cdp.js("document.querySelectorAll('.card').length") > 0:
+                        break
+                    time.sleep(0.2)
+                time.sleep(0.3)
                 data = cdp.js(PROBE)
                 if not isinstance(data, dict):
                     data = {"raw": str(data)[:200]}
@@ -127,7 +135,8 @@ def main():
                 print(f"[{tag} {vw}x{vh}] {pname}: scroll={data.get('scrollWidth')} "
                       f"viewport={data.get('viewport')} overflowX={data.get('overflowX')} "
                       f"溢出元素={data.get('overCount')} 小触控={data.get('smallTargets')} "
-                      f"卡片={data.get('cards')}")
+                      f"卡片={data.get('cards')} 插件分类={data.get('pluginCats')} "
+                      f"插件行={data.get('pluginRows')}")
                 if data.get("overSample"):
                     print("    溢出样本:", json.dumps(data["overSample"], ensure_ascii=False)[:300])
                 if data.get("smallSample"):

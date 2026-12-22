@@ -26,3 +26,7 @@ desktop.ini
 data/
 # 改动前的 .bak 原件备份（保留在工作区，不进版本库）
 *.bak_2026*
+
+# 小浣熊 / Box-Agent 会话与临时目录
+.box-agent/
+.box-agent-scratch/

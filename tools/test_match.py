@@ -73,9 +73,14 @@ class FrontendMirrorTest(unittest.TestCase):
         self.assertIn(".trim().toLowerCase()", self.js)
 
     def test_static_version_bumped(self):
-        html = open(os.path.join(ROOT, "frontend", "index.html"), encoding="utf-8").read()
-        self.assertIn("/static/app.js?v=4", html)
-        self.assertIn("/static/app.css?v=4", html)
+        """静态资源必须带版本号，避免浏览器缓存旧 JS/CSS；插件分类配置要先于 app.js 加载。"""
+        with open(os.path.join(ROOT, "frontend", "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        self.assertRegex(html, r'/static/app\.js\?v=\d+')
+        self.assertRegex(html, r'/static/wl-adminlte\.css\?v=\d+')
+        self.assertRegex(html, r'/static/plugin-categories\.js\?v=\d+')
+        self.assertLess(html.index("/static/plugin-categories.js"), html.index("/static/app.js"),
+                        "plugin-categories.js 必须在 app.js 之前加载，否则 WL_PLUGIN_CATS 为空")
 
 
 if __name__ == "__main__":

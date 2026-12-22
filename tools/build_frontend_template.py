@@ -41,7 +41,7 @@ def build_index() -> None:
     t = t.replace("/static/adminlte/css/adminlte.min.css\">",
                   "/static/adminlte/css/adminlte.min.css\">\n"
                   "  <!-- WebLauncher 业务样式：仅作用于内容区，避免污染 AdminLTE -->\n"
-                  "  <link rel=\"stylesheet\" href=\"/static/wl-adminlte.css?v=1\">", 1)
+                  "  <link rel=\"stylesheet\" href=\"/static/wl-adminlte.css?v=4\">", 1)
 
     navbar = '''  <nav class="main-header navbar navbar-expand navbar-white navbar-light">
     <ul class="navbar-nav">
@@ -55,7 +55,7 @@ def build_index() -> None:
     <form class="form-inline ml-3" onsubmit="return false">
       <div class="input-group input-group-sm">
         <input id="search" class="form-control form-control-navbar" type="search"
-               placeholder="搜索应用…" autocomplete="off" aria-label="搜索">
+               placeholder="搜索本机软件…" autocomplete="off" aria-label="搜索本机软件">
         <div class="input-group-append">
           <button class="btn btn-navbar" type="button"><i class="fas fa-search"></i></button>
         </div>
@@ -93,9 +93,9 @@ def build_index() -> None:
       </div>
       <nav class="mt-2">
         <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
-          <li class="nav-item"><a href="#wl-app-root" class="nav-link active">
+          <li class="nav-item"><a href="#wl-app-root" class="nav-link active" id="nav-apps">
             <i class="nav-icon fas fa-th"></i><p>本机软件</p></a></li>
-          <li class="nav-item"><a href="#plugin-section" class="nav-link">
+          <li class="nav-item"><a href="#plugins" class="nav-link" id="nav-plugins">
             <i class="nav-icon fas fa-puzzle-piece"></i><p>插件应用</p></a></li>
           <li class="nav-item"><a href="/apps/app-manager/" class="nav-link">
             <i class="nav-icon fas fa-database"></i><p>应用管家 <span class="right badge badge-info">新</span></p></a></li>
@@ -129,8 +129,17 @@ def build_index() -> None:
     <div class="container-fluid">
       <div id="drive-banner" class="banner hidden"></div>
       <section id="plugin-section" class="plugin-section hidden">
-        <h2 class="section-title">🧩 插件应用 <span class="hint">（apps/ 目录下的挂载应用）</span></h2>
-        <div id="plugin-grid" class="grid plugin-grid"></div>
+        <div class="plugin-head">
+          <h2 class="section-title">🧩 插件应用 <span id="plugin-count" class="count"></span></h2>
+          <div class="plugin-tools">
+            <input id="plugin-search" class="plugin-search" type="search"
+                   placeholder="搜索插件…" autocomplete="off" aria-label="搜索插件">
+            <button id="plugin-back" class="btn ghost hidden" type="button">← 返回分类</button>
+          </div>
+        </div>
+        <div id="plugin-crumb" class="plugin-crumb hidden"></div>
+        <nav id="plugin-cat-bar" class="cat-bar plugin-cat-bar hidden"></nav>
+        <div id="plugin-grid" class="plugin-cats"></div>
       </section>
       <h2 id="app-title" class="section-title">📦 本机软件 <span id="count" class="count"></span></h2>
       <nav id="cat-bar" class="cat-bar"></nav>
@@ -231,8 +240,10 @@ def build_index() -> None:
 <script src="/static/adminlte/js/bootstrap.bundle.min.js"></script>
 <!-- AdminLTE App -->
 <script src="/static/adminlte/js/adminlte.min.js"></script>
+<!-- WebLauncher 插件分类配置（先于业务逻辑加载） -->
+<script src="/static/plugin-categories.js?v=1"></script>
 <!-- WebLauncher 业务逻辑 -->
-<script src="/static/app.js?v=5"></script>'''
+<script src="/static/app.js?v=7"></script>'''
     t = sub_once(t,
                  r'<!-- jQuery -->.*?<script src="dist/js/adminlte\.min\.js"></script>',
                  scripts, "scripts")
