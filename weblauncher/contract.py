@@ -49,6 +49,18 @@ class LaunchBody(BaseModel):
     app_id: str
 
 
+class OpenPathBody(BaseModel):
+    """按路径打开本机目录（或定位到文件），不启动程序。"""
+    path: str
+    reveal: bool = False
+
+
+class RelocateBody(BaseModel):
+    """失效条目重新定位：path 为空时按锚点自动查找，否则绑定到指定路径。"""
+    app_id: str
+    path: Optional[str] = None
+
+
 class ImportOneBody(BaseModel):
     """单条导入：一个 EXE 的绝对路径。"""
     exe: str
@@ -71,6 +83,7 @@ class AppCreateBody(BaseModel):
     icon: Optional[str] = None
     enabled: bool = True
     pinned: bool = False
+    favorite: bool = False
 
 
 class AppPatchBody(BaseModel):
@@ -80,3 +93,4 @@ class AppPatchBody(BaseModel):
     icon: Optional[str] = None
     enabled: Optional[bool] = None
     pinned: Optional[bool] = None
+    favorite: Optional[bool] = None

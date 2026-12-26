@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🔖 快捷方式工坊</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  input[type=text]{flex:1;min-width:220px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:13px;padding:9px 16px;border-radius:11px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.28)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .kpis{display:flex;gap:26px;flex-wrap:wrap}.kpis div{min-width:96px}.kpis b{display:block;font-size:24px}.kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  .muted{color:var(--muted);font-size:12px}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);position:sticky;top:0;background:#151d38}
+  .scroll{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+  code{font-family:Consolas,monospace;font-size:11px;color:#a5f3fc;word-break:break-all}
+  .empty{color:var(--muted);padding:22px;text-align:center}
+  .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:440px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header><h1>🔖 快捷方式工坊</h1><div class="sub">解析 .lnk / .url 目标 · 失效检测 · 安全创建快捷方式（仅写入扫描根内）</div></header>
+
+<section class="card">
+  <div class="kpis" id="kpis">加载中…</div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn" id="btn-scan">🔍 扫描快捷方式</button>
+    <button class="btn ghost" id="btn-export-csv">导出 CSV</button>
+    <button class="btn ghost" id="btn-export-md">导出 Markdown</button>
+  </div>
+  <div class="muted" id="roots" style="margin-top:8px"></div>
+</section>
+
+<section class="card">
+  <h2>① 已有快捷方式</h2>
+  <div class="scroll" id="table-box"><div class="empty">点击「扫描快捷方式」开始体检</div></div>
+</section>
+
+<section class="card">
+  <h2>② 创建新快捷方式（预览 → 令牌 → 创建，不覆盖已有文件）</h2>
+  <div class="form-grid">
+    <div class="row"><label class="muted" style="min-width:56px">类型</label>
+      <select id="kind"><option value="url">.url（网页/链接）</option><option value="lnk">.lnk（本地程序）</option></select></div>
+    <div class="row"><label class="muted" style="min-width:56px">名称</label><input id="name" type="text" placeholder="如：我的工具"></div>
+    <div class="row"><label class="muted" style="min-width:56px">目标</label><input id="target" type="text" placeholder="https://... 或 D:\App\app.exe"></div>
+    <div class="row"><label class="muted" style="min-width:56px">目录</label><input id="out-dir" type="text" placeholder="扫描根内的保存目录"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <input id="arguments" type="text" placeholder="可选：启动参数（.lnk 生效）">
+    <button class="btn" id="btn-plan">预览创建计划</button>
+    <button class="btn" id="btn-create" disabled>✅ 确认创建</button>
+  </div>
+  <div class="muted" id="plan-info" style="margin-top:8px"></div>
+</section>
+
+<div id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let plan = null;
+function toast(msg,isErr){const t=$("#toast");t.textContent=msg;t.className=isErr?"err":"";t.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display="none",4800);}
+async function api(path,body){
+  const opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{};
+  const r=await fetch(path,opt);const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));
+  return d;
+}
+function render(d){
+  $("#kpis").innerHTML=[["快捷方式",d.count],["目标有效",d.count-d.broken-(d.unparsed||0),"color:var(--green)"],
+    ["目标失效",d.broken,"color:var(--amber)"],["已收录",d.linked],
+    ...(d.unparsed?[["未解析(预算)",d.unparsed]]:[])].map(([k,v,st])=>`<div><b style="${st||""}">${v}</b><span>${k}</span></div>`).join("");
+  $("#roots").textContent="扫描根："+(d.roots||[]).join(" | ");
+  const rows=(d.items||[]).map(x=>{
+    const st=x.skipped_parse?'<span class="tag t-amber">未解析(预算)</span>':(x.target_exists?'<span class="tag t-green">有效</span>':'<span class="tag t-red">失效</span>');
+    const lib=x.in_library?'<span class="tag t-cyan">已收录</span>':'';
+    return `<tr><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.kind)}</span></td>
+      <td>${st}${lib}</td>
+      <td><code>${esc(x.target||"（未解析到目标）")}</code>${x.arguments?`<br><span class="muted">参数：${esc(x.arguments)}</span>`:""}</td>
+      <td><code>${esc(x.path)}</code></td></tr>`;
+  }).join("");
+  $("#table-box").innerHTML=rows?`<table><thead><tr><th style="width:130px">名称</th><th style="width:110px">状态</th><th style="width:40%">目标</th><th>快捷方式路径</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">未发现 .lnk / .url 文件</div>';
+}
+$("#btn-scan").onclick=async()=>{try{render(await api("/api/scan"));}catch(e){toast("扫描失败："+e.message,true);}};
+async function exportAs(fmt){
+  try{const d=await api("/api/export");const blob=new Blob([fmt==="csv"?d.csv:d.markdown],{type:"text/plain;charset=utf-8"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="快捷方式清单_"+new Date().toISOString().slice(0,10)+"."+fmt;a.click();URL.revokeObjectURL(a.href);
+    toast(`✅ 已导出 ${d.count} 条`);}catch(e){toast("导出失败："+e.message,true);}
+}
+$("#btn-export-csv").onclick=()=>exportAs("csv");
+$("#btn-export-md").onclick=()=>exportAs("md");
+$("#btn-plan").onclick=async()=>{
+  try{
+    plan=await api("/api/plan",{kind:$("#kind").value,name:$("#name").value.trim(),target:$("#target").value.trim(),out_dir:$("#out-dir").value.trim(),arguments:$("#arguments").value.trim()});
+    $("#plan-info").innerHTML=`将创建 <code>${esc(plan.dest)}</code> → <code>${esc(plan.target)}</code>`;
+    $("#btn-create").disabled=false;
+  }catch(e){plan=null;$("#btn-create").disabled=true;$("#plan-info").textContent="";toast("预览失败："+e.message,true);}
+};
+$("#btn-create").onclick=async()=>{
+  if(!plan)return;
+  try{const r=await api("/api/create",{token:plan.token});toast("✅ "+r.message);$("#btn-create").disabled=true;$("#btn-plan").click();$("#btn-scan").click();}
+  catch(e){toast("创建失败："+e.message,true);}
+};
+$("#btn-scan").click();
+</script>
+</body>
+</html>

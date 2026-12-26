@@ -203,6 +203,7 @@ class PluginGateway:
                 try:
                     return await item["router"](api_scope, receive, send)
                 except Exception as e:
+                    logger.exception("插件 %s 调用失败：%s", name, e)
                     code = getattr(e, "status_code", 404)
                     detail = getattr(e, "detail", None) or "接口不存在"
                     return await JSONResponse({"detail": detail}, status_code=code)(

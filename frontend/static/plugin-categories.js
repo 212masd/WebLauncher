@@ -47,7 +47,7 @@ window.WL_PLUGIN_CATS = {
     apps: {
       name: "应用与入口",
       icon: "🚀",
-      desc: "应用管家、下载调度、仓库推送、局域网遥控与桥接",
+      desc: "应用管家、锚点修复、路径导入、快捷方式、路径收藏夹、下载调度与仓库推送",
       gradient: "linear-gradient(135deg,#8b5cf6,#d946ef)"
     },
     demo: {
@@ -64,7 +64,7 @@ window.WL_PLUGIN_CATS = {
     }
   },
 
-  /* 当前 35 个插件的显式归属 */
+  /* 当前 39 个插件的显式归属 */
   map: {
     "toolbox-sizes": "files",
     "toolbox-dupes": "files",
@@ -100,6 +100,10 @@ window.WL_PLUGIN_CATS = {
     "toolbox-links": "tools",
 
     "app-manager": "apps",
+    "toolbox-relink": "apps",
+    "toolbox-importer": "apps",
+    "toolbox-shortcuts": "apps",
+    "toolbox-favorites": "apps",
     "ranger-toolbox": "apps",
     "01manager": "apps",
     "bbdown": "apps",

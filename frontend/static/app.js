@@ -5,7 +5,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const state = { apps: [], cats: [], emoji: {}, gradient: {}, cat: "全部", q: "",
-  plugins: [], pluginCat: null, pluginQ: "" };
+  plugins: [], pluginCat: null, pluginQ: "", scanRoots: [],
+  favOnly: false, autoRefresh: true, rtEvent: null, lastSync: "" };
+window.WLState = state;   // 供 explorer.js 共享同一份应用状态
+try { state.autoRefresh = localStorage.getItem("wl_auto_refresh") !== "0"; } catch (e) { /* ignore */ }
 
 async function api(path, body, method) {
   const res = await fetch(path, {
@@ -37,17 +40,24 @@ function filtered() {
   const q = normalizeQ(state.q);
   return state.apps.filter(a => a.enabled !== false)
     .filter(a => state.cat === "全部" || a.category === state.cat)
-    .filter(a => matchApp(a, q));
+    .filter(a => !state.favOnly || !!a.favorite)
+    .filter(a => matchApp(a, q))
+    .sort((a, b) => (!!b.favorite - !!a.favorite) || (!!b.pinned - !!a.pinned));
 }
 
 function renderCats() {
   const bar = $("#cat-bar"); bar.innerHTML = "";
+  const favN = state.apps.filter(a => a.enabled !== false && a.favorite).length;
+  const fav = el("div", "chip fav-chip" + (state.favOnly ? " active" : ""),
+    `⭐ 收藏 <small>${favN}</small>`);
+  fav.onclick = () => { state.favOnly = !state.favOnly; render(); };
+  bar.appendChild(fav);
   for (const c of state.cats) {
     const n = c === "全部" ? state.apps.length : state.apps.filter(a => a.category === c).length;
     if (c !== "全部" && n === 0) continue;
-    const chip = el("div", "chip" + (c === state.cat ? " active" : ""),
+    const chip = el("div", "chip" + (!state.favOnly && c === state.cat ? " active" : ""),
       `${state.emoji[c] || ""} ${c}${n ? ` <small>${n}</small>` : ""}`);
-    chip.onclick = () => { state.cat = c; render(); };
+    chip.onclick = () => { state.cat = c; state.favOnly = false; render(); };
     bar.appendChild(chip);
   }
 }
@@ -66,25 +76,31 @@ function render() {
   $("#app-title").classList.toggle("searching", !!normalizeQ(state.q));
   $("#empty").classList.toggle("hidden", list.length > 0);
   for (const a of list) {
-    const card = el("div", "card");
+    const card = el("div", "card" + (a.stale ? " is-stale" : ""));
     const grad = state.gradient[a.category] || state.gradient["其他"];
     card.innerHTML = `
       <div class="strip" style="background:${grad}"></div>
       <div class="icon">${state.emoji[a.category] || "✨"}</div>
-      <h3 title="${a.name}">${a.name}${a.pinned ? ' <span class="pin" title="置顶">📌</span>' : ""}</h3>
-      <p title="${a.dir}">${a.exe ? a.exe.split("\\").pop() : "📁 文件夹"}</p>
+      <h3 title="${a.name}">${a.name}${a.pinned ? ' <span class="pin" title="置顶">📌</span>' : ""}${a.stale ? ' <span class="stale-badge" title="原路径已失效，可重新定位">⚠️ 失效</span>' : ""}</h3>
+      <p title="${esc(a.exe || a.dir)}">${a.exe ? a.exe.split("\\").pop() : "📁 文件夹"}${a.stale ? "（原路径已失效）" : ""}</p>
       <div class="actions">
         <button class="btn primary" data-act="launch">🚀 启动</button>
         <button class="btn" data-act="folder">📂 目录</button>
+        <button class="btn star${a.favorite ? " on" : ""}" data-act="fav" title="${a.favorite ? "取消收藏" : "收藏这个程序"}">${a.favorite ? "★" : "☆"}</button>
         <button class="btn" data-act="edit" title="编辑（改名称/分类/停用/移除）">✎</button>
+        ${a.stale ? '<button class="btn" data-act="relocate" title="重新定位新路径">🔗 重新定位</button>' : ""}
       </div>`;
     card.querySelector('[data-act="launch"]').onclick = e => { e.stopPropagation(); launch(a); };
     card.querySelector('[data-act="folder"]').onclick = e => { e.stopPropagation(); openFolder(a); };
+    card.querySelector('[data-act="fav"]').onclick = e => { e.stopPropagation(); toggleFavorite(a); };
     card.querySelector('[data-act="edit"]').onclick = e => { e.stopPropagation(); openEdit(a); };
+    const relBtn = card.querySelector('[data-act="relocate"]');
+    if (relBtn) relBtn.onclick = e => { e.stopPropagation(); relocateFlow(a); };
     card.onclick = () => launch(a);
     card.oncontextmenu = e => { e.preventDefault(); openEdit(a); };
     grid.appendChild(card);
   }
+  if (window.WLExplorer) window.WLExplorer.refresh();
 }
 
 /* ---------- C：单条编辑浮层（PATCH / DELETE /api/apps/{id}） ---------- */
@@ -103,6 +119,7 @@ function openEdit(a) {
   });
   $("#wl-edit-enabled").checked = a.enabled !== false;
   $("#wl-edit-pinned").checked = !!a.pinned;
+  if ($("#wl-edit-favorite")) $("#wl-edit-favorite").checked = !!a.favorite;
   $("#wl-modal").classList.remove("hidden");
   $("#wl-edit-name").focus();
 }
@@ -116,6 +133,7 @@ async function saveEdit() {
     category: $("#wl-edit-cat").value,
     enabled: $("#wl-edit-enabled").checked,
     pinned: $("#wl-edit-pinned").checked,
+    favorite: $("#wl-edit-favorite") ? $("#wl-edit-favorite").checked : !!editingApp.favorite,
   };
   if (!body.name) return toast("名称不能为空");
   try {
@@ -139,19 +157,71 @@ async function deleteEdit() {
   } catch (e) { toast("❌ " + e.message); }
 }
 
+async function toggleFavorite(a) {
+  const next = !a.favorite;
+  try {
+    await api(`/api/apps/${encodeURIComponent(a.id)}`, { favorite: next }, "PATCH");
+    a.favorite = next;
+    toast(next ? `⭐ 已收藏「${a.name}」` : `已取消收藏「${a.name}」`);
+    render();
+    updateRtBadge("刚刚");
+  } catch (e) { toast("❌ " + e.message); }
+}
+window.toggleFavorite = toggleFavorite;
+
+async function relocateApp(a, manualPath, quiet) {
+  try {
+    const body = { app_id: a.id };
+    if (manualPath) body.path = manualPath;
+    const r = await api("/api/relocate", body);
+    toast("🔗 " + (r.message || "已重新定位"));
+    await load();
+    return true;
+  } catch (e) {
+    if (!quiet) toast("❌ " + e.message);
+    return false;
+  }
+}
+async function relocateFlow(a, confirmAuto) {
+  if (confirmAuto && !confirm(`「${a.name}」的原路径已失效，是否自动按特征找回？`)) return;
+  if (await relocateApp(a, null, true)) return;
+  const p = prompt(`自动定位未找到「${a.name}」，请输入新路径（.exe / .lnk / .url 或文件夹）：`, a.exe || a.dir || "");
+  if (p && p.trim()) await relocateApp(a, p.trim(), false);
+}
+window.relocateApp = relocateApp;
+window.relocateFlow = relocateFlow;
+
 async function launch(a) {
   try { const r = await api("/api/launch", { app_id: a.id }); toast(r.message || "已启动"); }
-  catch (e) { toast("❌ " + e.message); }
+  catch (e) {
+    if (String(e.message).indexOf("重新定位") >= 0) {
+      await relocateFlow(a, true);
+    } else toast("❌ " + e.message);
+  }
 }
 async function openFolder(a) {
-  try { const r = await api("/api/open-folder", { app_id: a.id }); }
+  try { const r = await api("/api/open-folder", { app_id: a.id }); toast(r.message || "已打开所在文件夹"); }
   catch (e) { toast("❌ " + e.message); }
 }
+async function openPath(path, reveal) {
+  try { const r = await api("/api/open-path", { path, reveal: !!reveal }); toast(r.message || "已打开目录"); }
+  catch (e) { toast("❌ " + e.message); }
+}
+window.launch = launch;
+window.openFolder = openFolder;
+window.openEdit = openEdit;
+window.openPath = openPath;
+window.load = load;
+window.api = api;
+window.toast = toast;
 
 /* ---------- 数据加载 ---------- */
-async function load() {
+async function load(opts) {
+  const quiet = !!(opts && opts.quiet);
   const data = await api("/api/apps");
   state.apps = data.apps;
+  state.scanRoots = data.scan_roots || [];
+  if (window.WLExplorer) window.WLExplorer.invalidate();
   // 分类芯片 = 规则 JSON 里的分类表 ∪ 条目里实际用到的分类（按安装目录分类后可能出现新标签）
   state.cats = (data.categories || []).slice();
   (data.apps || []).forEach(a => {
@@ -172,6 +242,56 @@ async function load() {
         banner.classList.add("hidden");
       });
   } else banner.classList.add("hidden");
+  if (!quiet) updateRtBadge();
+}
+
+/* ---------- 实时刷新（SSE 配置变更 + 磁盘目录轮询） ---------- */
+function nowClock() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, "0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function updateRtBadge(text) {
+  if (text) state.lastSync = text;
+  const b = $("#btn-live");
+  if (b) {
+    b.classList.toggle("active", !!state.autoRefresh);
+    b.title = state.autoRefresh ? "实时刷新已开启（点击暂停）" : "实时刷新已暂停（点击开启）";
+  }
+  const t = $("#rt-text");
+  if (t) t.textContent = state.autoRefresh ? (state.lastSync || "实时") : "已暂停";
+  if (window.WLExplorer && window.WLExplorer.setSync) {
+    window.WLExplorer.setSync(state.autoRefresh ? (state.lastSync || nowClock()) : "已暂停");
+  }
+}
+function setAutoRefresh(on) {
+  state.autoRefresh = !!on;
+  try { localStorage.setItem("wl_auto_refresh", on ? "1" : "0"); } catch (e) { /* ignore */ }
+  if (state.autoRefresh) startRealtime();
+  else if (state.rtEvent) { state.rtEvent.close(); state.rtEvent = null; }
+  updateRtBadge(state.autoRefresh ? nowClock() : "已暂停");
+}
+function startRealtime() {
+  if (state.rtEvent || !state.autoRefresh || typeof EventSource === "undefined") return;
+  try {
+    const es = new EventSource("/api/events");
+    state.rtEvent = es;
+    es.addEventListener("ready", () => updateRtBadge(nowClock()));
+    es.addEventListener("config", () => {
+      updateRtBadge(nowClock());
+      load({ quiet: true }).catch(() => {});
+      if ($("#drawer") && !$("#drawer").classList.contains("hidden")) openDrawer().catch(() => {});
+    });
+    es.onerror = () => { /* 浏览器会自动重连，界面保持可用 */ };
+  } catch (e) { /* EventSource 不可用时降级为手动刷新 */ }
+}
+async function manualRefresh() {
+  try {
+    await load({ quiet: true });
+    if (window.WLExplorer && window.WLExplorer.checkDisk) await window.WLExplorer.checkDisk(true);
+    updateRtBadge(nowClock());
+    toast("🔄 已刷新");
+  } catch (e) { toast("❌ " + e.message); }
 }
 
 /* ---------- 管理抽屉 ---------- */
@@ -594,7 +714,10 @@ $("#btn-close-drawer").onclick = () => $("#drawer").classList.add("hidden");
 $("#btn-logout").onclick = async () => { await api("/api/logout", {}); location.href = "/login"; };
 $("#btn-rescan").onclick = async () => {
   toast("⏳ 正在扫描（按目录分批，带时间预算）…");
-  try { const r = await api("/api/rescan", { force: true }); toast(`✅ 扫描完成，共 ${r.count} 个应用`); }
+  try {
+    const r = await api("/api/rescan", { force: true });
+    toast(`✅ 扫描完成：共 ${r.count} 个（新增 ${r.added || 0}，重绑 ${r.relinked || 0}，失效 ${r.stale || 0}，清理 ${r.dropped || 0}）`, 4200);
+  }
   catch (e) { toast("❌ " + e.message); }
   await load(); await openDrawer();
 };
@@ -643,5 +766,22 @@ $("#btn-change-pwd").onclick = async () => {
   } catch (e) { toast("❌ " + e.message); }
 };
 
+if ($("#btn-live")) $("#btn-live").onclick = () => setAutoRefresh(!state.autoRefresh);
+if ($("#btn-manual-refresh")) $("#btn-manual-refresh").onclick = manualRefresh;
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && state.autoRefresh) {
+    load({ quiet: true }).catch(() => {});
+    if (window.WLExplorer && window.WLExplorer.checkDisk) window.WLExplorer.checkDisk(true);
+    updateRtBadge(nowClock());
+  }
+});
+setInterval(() => {
+  if (!state.autoRefresh || document.hidden) return;
+  if (window.WLExplorer && window.WLExplorer.view === "explorer" && window.WLExplorer.checkDisk) {
+    window.WLExplorer.checkDisk();
+  }
+}, 4000);
+updateRtBadge(nowClock());
+startRealtime();
 load().catch(e => toast("加载失败：" + e.message));
 loadPlugins();

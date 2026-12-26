@@ -138,7 +138,10 @@ def main():
         cdp.js("location.hash='#plugins'")
         time.sleep(0.5)
 
-        print("\n=== 浏览器：搜索 / 管理 / 编辑弹窗 ===")
+        print("\n=== 浏览器：搜索 / 管理 / 编辑弹窗（卡片视图） ===")
+        cdp.click("#btn-view-cards")
+        time.sleep(0.4)
+        check("可切换回卡片视图", cdp.js("!document.querySelector('#card-view').classList.contains('hidden')"))
         before = cdp.js("document.querySelectorAll('#grid .card').length")
         cdp.click("#search")
         cdp.insert_text("不存在的应用_zzz")

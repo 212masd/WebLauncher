@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📥 路径导入生成器</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  textarea,input,select{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+  textarea{width:100%;resize:vertical;font-family:Consolas,monospace;font-size:12px;line-height:1.6}
+  #base{flex:1;min-width:280px}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:13px;padding:9px 16px;border-radius:11px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.28)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  h2{font-size:15px;margin:0 0 10px}
+  .muted{color:var(--muted);font-size:12px}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);position:sticky;top:0;background:#151d38}
+  .scroll{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+  code{font-family:Consolas,monospace;font-size:11px;color:#a5f3fc;word-break:break-all}
+  .empty{color:var(--muted);padding:22px;text-align:center}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:440px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header><h1>📥 路径导入生成器</h1><div class="sub">把绝对路径、相对路径、通配符、模糊名称变成可直接导入的格式（支持 EXE / LNK / URL）</div></header>
+
+<section class="card">
+  <h2>① 输入路径</h2>
+  <div class="row" style="margin-bottom:10px">
+    <input id="base" type="text" placeholder="相对路径 / 模糊名称的基准目录">
+    <label class="muted"><input id="allow-outside" type="checkbox"> 允许扫描根外条目标记 custom</label>
+  </div>
+  <textarea id="lines" rows="6" placeholder="每行一条：&#10;D:\Games\原神\Yuanshin.exe&#10;.\tool\app.exe&#10;D:\Tools\*\*.exe&#10;7-Zip"></textarea>
+  <div class="row" style="margin-top:10px">
+    <button class="btn" id="btn-preview">🔍 生成预览</button>
+    <button class="btn ghost" id="btn-example">填入示例</button>
+    <button class="btn ghost" id="btn-copy">复制导入清单</button>
+    <button class="btn" id="btn-apply" disabled>📥 一键导入所选</button>
+  </div>
+  <div class="muted" id="stats" style="margin-top:10px"></div>
+</section>
+
+<section class="card">
+  <h2>② 导入预览（可勾选）</h2>
+  <div class="scroll" id="table-box"><div class="empty">输入路径后点击「生成预览」</div></div>
+</section>
+
+<section class="card" id="json-card" style="display:none">
+  <h2>③ 导入 JSON（可直接粘贴到应用管家）</h2>
+  <textarea id="json-text" rows="10" readonly></textarea>
+</section>
+
+<div id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let cur = null;
+function toast(msg, isErr){const t=$("#toast");t.textContent=msg;t.className=isErr?"err":"";t.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display="none",4800);}
+async function api(path, body){
+  const opt = body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {};
+  const r = await fetch(path,opt); const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.detail || ("HTTP "+r.status));
+  return d;
+}
+async function defaults(){
+  try{
+    const d = await api("/api/defaults");
+    $("#base").value = d.default_base || "";
+    $("#lines").dataset.example = d.example || "";
+    $(".sub").textContent += " · 扫描根：" + (d.scan_roots||[]).join(" | ");
+  }catch(e){toast("默认值加载失败："+e.message,true);}
+}
+$("#btn-example").onclick=()=>{ $("#lines").value = $("#lines").dataset.example || ""; };
+$("#btn-preview").onclick=async()=>{
+  const b=$("#btn-preview"); b.disabled=true; b.textContent="解析中…";
+  try{
+    cur = await api("/api/preview",{lines:$("#lines").value,base:$("#base").value.trim(),allow_outside:$("#allow-outside").checked});
+    if(!cur.ok){toast(cur.detail||"解析失败",true);return;}
+    const st=cur.stats;
+    $("#stats").innerHTML=`输入 ${st.inputs} 条 · 命中 <b>${st.entries}</b> 个 · 可导入 <b style="color:var(--green)">${st.importable}</b> 个 · 库内已存在 ${st.duplicates} · 跳过 ${st.skipped}`;
+    const rows=(cur.entries||[]).map((e,i)=>{
+      const tag = e.duplicate_in_library ? '<span class="tag t-amber">已在库</span>'
+        : (e.inside_roots ? '<span class="tag t-green">可导入</span>' : '<span class="tag t-red">根外需custom</span>');
+      return `<tr><td><input type="checkbox" class="pick" data-i="${i}" ${e.duplicate_in_library?"":"checked"}></td>
+        <td><b>${esc(e.name)}</b><br><span class="muted">${esc(e.category)} · ${esc(e.kind)}</span></td>
+        <td>${tag}</td><td><code>${esc(e.exe || e.dir)}</code></td></tr>`;
+    }).join("");
+    $("#table-box").innerHTML = rows ? `<table><thead><tr><th style="width:36px"></th><th style="width:160px">名称 / 分类</th><th style="width:100px">状态</th><th>路径</th></tr></thead><tbody>${rows}</tbody></table>`
+      : '<div class="empty">没有命中任何可启动文件，换个关键词或通配符试试</div>';
+    $("#json-card").style.display = cur.json_text ? "block" : "none";
+    $("#json-text").value = cur.json_text || "";
+    syncApply();
+    toast(`✅ 预览完成：${st.importable} 个可导入`);
+  }catch(e){toast("预览失败："+e.message,true);}
+  finally{b.disabled=false;b.textContent="🔍 生成预览";}
+};
+function syncApply(){
+  const n=document.querySelectorAll("#table-box .pick:checked").length;
+  $("#btn-apply").disabled = !cur || !n;
+  $("#btn-apply").textContent = n ? `📥 一键导入所选 (${n})` : "📥 一键导入所选";
+}
+$("#table-box").addEventListener("change",syncApply);
+$("#btn-copy").onclick=async()=>{
+  if(!cur||!cur.import_text){toast("暂无可复制的清单",true);return;}
+  try{await navigator.clipboard.writeText(cur.import_text);toast("✅ 已复制导入清单");}
+  catch(e){toast("复制失败，请从 JSON 框手动复制",true);}
+};
+$("#btn-apply").onclick=async()=>{
+  if(!cur)return;
+  const lines=[];
+  document.querySelectorAll("#table-box .pick:checked").forEach(c=>{
+    const e=cur.entries[+c.dataset.i];
+    const t=e.exe||(e.kind==="folder"?e.dir:"");
+    if(t)lines.push(t);
+  });
+  if(!lines.length){toast("没有勾选可导入项",true);return;}
+  const b=$("#btn-apply");b.disabled=true;
+  try{
+    const r=await api("/api/apply",{token:cur.token,lines});
+    toast(`✅ 导入成功 ${r.added_count} 条，重复 ${r.duplicate_count} 条，当前共 ${r.total} 条`);
+    await $("#btn-preview").click();
+  }catch(e){toast("导入失败："+e.message,true);}
+  finally{syncApply();}
+};
+defaults();
+</script>
+</body>
+</html>

@@ -14,19 +14,31 @@
 - 本机：<http://127.0.0.1:8765> ｜ 局域网：`http://<你的LAN IP>:8765`（默认账号 `admin`，密码在管理抽屉里改）
 - 首次手机打不开：双击 `① 首次设置_放行防火墙.bat` 并在 UAC 点“是”
 
+### 设为开机自启（从 GitHub 下载后一键部署）
+
+```bat
+双击 一键安装为开机自启.bat     :: UAC 点“是”：自动建 .venv、装依赖、注册 ONLOGON 自启并立即启动
+```
+
+- 便携：脚本按自身所在目录定位，整个项目复制到任意盘符 / 任意电脑都能用，不写死 Python 路径
+- 采用「当前用户登录时」触发（无窗口后台运行），而非 SYSTEM 服务——否则网页启动的软件会出现在不可见会话里
+- 卸载 / 停止 / 查看状态：见 `开机自启脚本\`（卸载双击 `3_一键卸载.bat`）
+
 ## 目录结构（要点）
 
 ```
 run.py                  入口（uvicorn 启动宿主）
 weblauncher/            宿主模块：main / api / auth / config / plugins / scanner / rules / match / contract
 frontend/               index.html、login.html、static/{app.js,app.css,login.js}
-apps/                   插件目录：7 个 toolbox-* + ranger-toolbox + 01manager / bbdown / repo-launcher
+apps/                   插件目录：39 个插件（含 toolbox-* 工具箱、路径收藏夹 toolbox-favorites、旧托管插件等）
 apps/_toolbox/core.py   工具箱公共内核（鉴权、审计、回收站、JobRunner…）
 apps/_shared/           端口收编（run_guarded.py）与安全 spawn（spawn.py）
 config/                 分类规则 JSON（分类名/emoji/渐变/目录映射，可整目录搬走）
 config.json             运行配置（含密码哈希与条目；不进版本库）
 docs/                   接口宪法、工具箱说明、测试截图
 tools/                  自检脚本（见下）
+一键安装为开机自启.bat   GitHub 下载后一键装环境 + 注册 ONLOGON 自启
+开机自启脚本/            任务计划 / 服务 / 启停 / 状态脚本（便携）
 legacy/                 历史单文件 server.py（已弃用，仅存档）
 小浣熊工作/             商汤小浣熊交付的只读客户端库（被 ranger-toolbox 只读引用，禁止改动）
 ```

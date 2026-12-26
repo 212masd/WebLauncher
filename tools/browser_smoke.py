@@ -266,6 +266,10 @@ def main():
             report["error"] = "登录后未进入主界面：" + str(cdp.js("location.href"))
             print(json.dumps(report, ensure_ascii=False, indent=2))
             return 2
+        # 新版默认进入多窗格目录浏览；卡片视图相关断言先显式切换
+        if cdp.js("!!document.querySelector('#btn-view-cards')"):
+            cdp.click("#btn-view-cards")
+            time.sleep(0.3)
         # 等首屏卡片渲染出来（避免把“还在加载”误判成“空白页”）
         for _ in range(40):
             if cdp.js("document.querySelectorAll('#grid .card').length") > 0:

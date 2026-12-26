@@ -24,6 +24,7 @@ logger = logging.getLogger("weblauncher.scan")
 # 分类规则（规则层见 weblauncher/rules.py，数据在 config/分类规则.json）
 # ------------------------------------------------------------------
 from . import rules as _rules
+from . import anchor as _anchor
 
 
 def _refresh_rule_tables() -> None:
@@ -153,8 +154,12 @@ def _walk_exes(root: str, max_depth: int, max_dirs: int, deadline: float):
                         return
                     visited += 1
                     try:
-                        if e.is_file(follow_symlinks=False) and e.name.lower().endswith(".exe"):
-                            found.append((e.path, e.stat(follow_symlinks=False).st_size, depth))
+                        if e.is_file(follow_symlinks=False) and _anchor.kind_of(e.name):
+                            try:
+                                sz = e.stat(follow_symlinks=False).st_size
+                            except OSError:
+                                sz = 0
+                            found.append((e.path, sz, depth))
                         elif e.is_dir(follow_symlinks=False) and depth < max_depth:
                             if e.name.lower() not in SKIP_DIRS and not e.name.startswith("$"):
                                 walk(e.path, depth + 1)
@@ -176,14 +181,20 @@ def pick_main_exe(dirpath: str, dirname: str, budget: dict) -> tuple[str | None,
     if not candidates:
         return None, "folder"
     dir_tokens = tokens(low)
-    best, best_score = None, -1
+    best, best_score, best_kind = None, -1, "folder"
     for path, size, depth in candidates:
         fname = os.path.basename(path)
-        if NOISE_EXE.search(fname):
+        kind = _anchor.kind_of(fname)
+        if not kind:
+            continue
+        if kind == "exe" and NOISE_EXE.search(fname):
+            continue
+        if kind in ("lnk", "url") and re.search(r"uninst|卸载|安装|更新|readme|help|官网", fname, re.I):
             continue
         base = os.path.splitext(fname)[0]
         score = len(dir_tokens & tokens(base)) * 100
         score += {0: 25, 1: 8}.get(depth, 0)
+        score += {"exe": 12, "lnk": 4, "url": 0}.get(kind, 0)
         if size >= 50 * 1024 * 1024:
             score += 18
         elif size >= 10 * 1024 * 1024:
@@ -195,8 +206,8 @@ def pick_main_exe(dirpath: str, dirname: str, budget: dict) -> tuple[str | None,
         if base.lower() == low:
             score += 150
         if score > best_score:
-            best_score, best = score, path
-    return (best, "exe") if best else (None, "folder")
+            best_score, best, best_kind = score, path, kind
+    return (best, best_kind) if best else (None, "folder")
 
 
 def slugify(name: str, idx: int) -> str:
@@ -324,33 +335,103 @@ def scan_root(root: str, budget: dict | None = None, force: bool = False) -> lis
             "icon": "",
             "enabled": True,
             "custom": False,
+            "anchor": _anchor.make_anchor(exe or dirpath, kind),
+            "stale": False,
         })
     with _cache_lock:
         _cache[root] = {"apps": apps, "mtime": fp}
     return apps
 
 
-def merge_apps(existing: list | None, scanned: list[dict]) -> list[dict]:
-    """以 dir 为键合并，保留用户改过的字段；补充缺失的旧条目（custom 条目不丢）。"""
-    old_by_dir = {os.path.normpath(a.get("dir", "")): a for a in (existing or [])}
+_USER_FIELDS = ("id", "name", "category", "icon", "enabled", "pinned", "favorite", "custom")
+
+
+def _norm_key(path: str) -> str:
+    return os.path.normcase(os.path.normpath(path or ""))
+
+
+def _find_by_anchor(old: list[dict], scanned_entry: dict, matched: set) -> dict | None:
+    """在未被匹配的旧条目里按强锚点找回对应条目（目录移动/改名后仍可关联）。"""
+    s_anchor = scanned_entry.get("anchor") or _anchor.make_anchor(
+        scanned_entry.get("exe") or scanned_entry.get("dir", ""), scanned_entry.get("kind"))
+    best, best_score = None, 0
+    for a in old:
+        if id(a) in matched:
+            continue
+        a_anchor = a.get("anchor") or _anchor.make_anchor(
+            a.get("exe") or a.get("dir", ""), a.get("kind"))
+        score = _anchor.anchor_match(a_anchor, s_anchor)
+        if score >= _anchor.STRONG_THRESHOLD and score > best_score:
+            best, best_score = a, score
+    return best
+
+
+def merge_apps_with_stats(existing: list | None, scanned: list[dict],
+                          roots: list[str] | None = None) -> tuple[list[dict], dict]:
+    """合并扫描结果与已保存条目。
+
+    规则：
+    - 已保存条目的用户元数据（收藏/置顶/改名/分类/图标/启用）一律继承；
+    - 扫描条目优先按路径匹配，路径变了再按强锚点匹配，匹配上则重绑新路径；
+    - 未匹配到的旧条目：custom / favorite / pinned 的尝试按锚点重定位，失败保留并标
+      stale=true；纯扫描产生且路径已消失的条目丢弃，不再堆积僵尸条目。
+    """
+    old = list(existing or [])
+    roots = roots or []
+    by_path = {_norm_key(a.get("exe") or a.get("dir")): a for a in old}
+    matched: set[int] = set()
     merged, used_ids = [], set()
+    stats = {"added": 0, "kept": 0, "relinked": 0, "stale": 0, "dropped": 0}
+
     for s in scanned:
-        old = old_by_dir.pop(os.path.normpath(s["dir"]), None)
-        if old:
-            s["id"] = old.get("id", s["id"])
-            s["name"] = old.get("name", s["name"])
-            s["category"] = old.get("category", s["category"])
-            s["icon"] = old.get("icon", "")
-            s["enabled"] = old.get("enabled", True)
-            s["custom"] = old.get("custom", False)
-        s["id"] = _uniq(s["id"], used_ids)
+        prev = by_path.get(_norm_key(s.get("exe") or s.get("dir")))
+        if prev is None:
+            prev = _find_by_anchor(old, s, matched)
+        if prev is not None:
+            matched.add(id(prev))
+            for k in _USER_FIELDS:
+                if k in prev:
+                    s[k] = prev[k]
+            for k, v in prev.items():
+                if k not in s:
+                    s[k] = v
+            stats["kept"] += 1
+        else:
+            stats["added"] += 1
+        s["anchor"] = _anchor.make_anchor(s.get("exe") or s.get("dir", ""), s.get("kind"))
+        s["stale"] = False
+        s["id"] = _uniq(s.get("id") or "app", used_ids)
         merged.append(s)
-    for old in old_by_dir.values():  # 用户手动添加的条目保留
-        if old.get("custom") or old.get("enabled", True):
-            old = dict(old)
-            old["id"] = _uniq(old.get("id", "app"), used_ids)
-            merged.append(old)
-    return merged
+
+    pending = sum(1 for a in old if id(a) not in matched)
+    index = _anchor.build_index(roots) if (pending and roots) else None
+    for a in old:
+        if id(a) in matched:
+            continue
+        user_owned = bool(a.get("custom") or a.get("favorite") or a.get("pinned"))
+        path = a.get("exe") or (a.get("dir") if a.get("kind") == "folder" else "")
+        if not path or not os.path.exists(path):
+            if not user_owned:
+                stats["dropped"] += 1
+                continue
+            item = dict(a)
+            if roots and _anchor.relocate_entry(item, roots, index=index):
+                stats["relinked"] += 1
+            else:
+                item["stale"] = True
+                stats["stale"] += 1
+        else:
+            item = dict(a)
+            item["stale"] = False
+        item.setdefault("anchor", _anchor.make_anchor(path, item.get("kind")))
+        item["id"] = _uniq(item.get("id") or "app", used_ids)
+        merged.append(item)
+    return merged, stats
+
+
+def merge_apps(existing: list | None, scanned: list[dict]) -> list[dict]:
+    """向后兼容入口：只返回合并后的列表。"""
+    return merge_apps_with_stats(existing, scanned)[0]
 
 
 def _uniq(base_id: str, used: set) -> str:

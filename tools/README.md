@@ -21,15 +21,16 @@
 | --- | --- | --- |
 | 环境不对、依赖缺失、端口被占 | `doctor.py` | fast |
 | 看看每个脚本的参数说明 | `tools_index.py` | fast |
-| 改了搜索匹配 / 分类规则 | `test_match.py`、`test_rules.py` | fast |
+| 改了搜索匹配 / 分类规则 / 锚点重绑 / 路径收藏夹 | `test_match.py`、`test_rules.py`、`test_relocator.py`、`test_favorites.py` | fast |
 | 改了前端 `fetch` 或后端路由 | `lint_contract.py` | fast |
 | 一次跑完上面这些 | `run_checks.py` | fast |
 | 新装了插件，想确认都能打开、未登录 POST 都是 401 | `selfcheck_plugins.py` | server |
 | 改了登录 / 导入 / 路由兜底 | `e2e_launcher.py` | server |
 | 改了单条 CRUD / 搜索镜像 / 旧接口 | `e2e_crud.py` | server |
 | 改了任一 `toolbox-*` 插件 | `e2e_toolbox.py` | server |
+| 改了锚点修复 / 路径导入 / 快捷方式工坊 | `new_plugins_test.py` | server |
 | 上线前全量回归 | `full_function_test.py` | full |
-| 想看真实浏览器里的样子 | `browser_smoke.py`、`browser_template_test.py` | browser |
+| 想看真实浏览器里的样子 | `browser_smoke.py`、`browser_template_test.py`、`browser_explorer_test.py`、`live_editor_test.py` | browser |
 | 检查手机 / 平板适配 | `mobile_audit.py` | browser |
 | 批量导入软件，不想手写 JSON | `build_import.py` | 构建 |
 | 重新生成 AdminLTE 版首页 / 登录页 | `build_frontend_template.py` | 构建 |
@@ -46,6 +47,8 @@
 | `tools_index.py` | 扫描本目录，从 docstring + argparse 生成 Markdown/JSON 索引；`--check` 做文档体检 | `.venv\Scripts\python.exe tools\tools_index.py` |
 | `test_match.py` | 搜索匹配纯函数单测（`weblauncher/match.py`），并静态检查前端 `matchApp` 是否同规则 | `.venv\Scripts\python.exe tools\test_match.py -v` |
 | `test_rules.py` | 分类规则单测：序号清洗、目录映射、关键词、JSON 损坏回退、mtime 热加载 | `.venv\Scripts\python.exe tools\test_rules.py -v` |
+| `test_relocator.py` | 稳定锚点单测：目录移动/改名重绑、收藏保留、快捷方式识别、僵尸条目清理 | `.venv\Scripts\python.exe tools\test_relocator.py -v` |
+| `test_favorites.py` | `toolbox-favorites` 插件回归：容错解析、导入去重、改名、打开目录/启动、导出恢复、401 | `.venv\Scripts\python.exe tools\test_favorites.py` |
 | `lint_contract.py` | 扫描前端 `fetch`/`api` 路径，核对是否都在 `docs/接口宪法.md` 登记 | `.venv\Scripts\python.exe tools\lint_contract.py` |
 | `run_checks.py` | 按组串行跑上面的检查，汇总通过/失败/耗时 | `.venv\Scripts\python.exe tools\run_checks.py` |
 
@@ -56,6 +59,8 @@
 | `selfcheck_plugins.py` | 8899（可传参） | 全部插件落地页、GET 路由、工具箱 POST 未登录必须 401 |
 | `e2e_launcher.py` | 8897 | 登录鉴权、单条/批量导入、路由兜底、插件落地页；用临时配置副本 |
 | `e2e_crud.py` | 8892 | 单条 CRUD、搜索镜像、小浣熊插件、旧接口兼容；收尾校验真 config.json 未被改 |
+| `e2e_relocate.py` | 8891 | 手动扫描、收藏保留、目录改名重绑、启动前实时定位、失效与重新定位、快捷方式导入 |
+| `new_plugins_test.py` | 18788 | 锚点修复中心 / 路径导入生成器 / 快捷方式工坊三插件端到端（临时配置副本，真 config.json 不变） |
 | `e2e_toolbox.py` | 8898（可传参） | video / clean / move / bat / links / watch / doctor 真实请求 + 真实临时文件 |
 
 ### browser · 需要本机 Edge（路径写死为 `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`）
@@ -64,6 +69,8 @@
 | --- | --- | --- |
 | `browser_smoke.py` | 连现有 8765 + CDP 9333 | 真登录、真搜索、输入法/Esc；截图到 `docs/screenshots/<tag>_*.png` |
 | `browser_template_test.py` | 18772 + CDP 9344 | 进程内起服务并注入会话 Cookie，验证 AdminLTE 模板页与原有 JS |
+| `browser_explorer_test.py` | 18777 + CDP 9347 | 多窗格目录浏览器：`/api/browse` 越界防护、四窗格导航、键盘、视图切换、390px 移动端 |
+| `live_editor_test.py` | 18779 + CDP 9351 | SSE 实时刷新、EXE 收藏与同步、轻代码编辑器全链路（目录树/读写/备份/搜索/回收站/安全），用临时配置副本 |
 | `mobile_audit.py` | 18773 + CDP 9346 | iPhone/iPad 视口，检查横向溢出、小触控目标；输出 `mobile_report.json` |
 
 ### 构建 / 导入
@@ -79,8 +86,8 @@
 
 - **用项目 venv**：`.venv\Scripts\python.exe`（Python 3.9.1）。宿主机 Python 3.12 不一定装齐 fastapi/uvicorn，server/browser 组建议统一用 venv。
 - **依赖**：`fastapi`、`uvicorn[standard]`、`pydantic`、`Flask`（见 `requirements.txt`）。
-- **Edge**：三个 browser 脚本需要本机 Edge；`doctor.py` 会告诉你路径是否存在。
-- **端口**：所有自检都用临时端口（8892/8897/8898/8899/18771/18772/18773），只有 `browser_smoke.py` 需要 8765 上已经跑着服务。
+- **Edge**：五个 browser 脚本需要本机 Edge；`doctor.py` 会告诉你路径是否存在。
+- **端口**：所有自检都用临时端口（8891/8892/8897/8898/8899/18771/18772/18773/18777/18779/18788），只有 `browser_smoke.py` 需要 8765 上已经跑着服务。
 - **临时数据**：e2e 脚本在 `%TEMP%\wl_*` 下建临时目录，跑完自删；`e2e_toolbox.py` 会往 `data/toolbox/` 写少量导出文件。
 
 ---
@@ -89,8 +96,8 @@
 
 | 脚本 | 写盘行为 |
 | --- | --- |
-| `test_match.py`、`test_rules.py`、`lint_contract.py`、`tools_index.py`、`doctor.py`、`run_checks.py` | 不写业务文件（`tools_index.py --write` 除外；`test_rules.py` 只写临时目录） |
-| `selfcheck_plugins.py`、`e2e_launcher.py`、`e2e_crud.py` | 临时目录 / 临时配置副本；不碰真 `config.json` |
+| `test_match.py`、`test_rules.py`、`test_relocator.py`、`test_favorites.py`、`lint_contract.py`、`tools_index.py`、`doctor.py`、`run_checks.py` | 不写业务文件（`tools_index.py --write` 除外；这几个单测只写临时目录，并自动备份/恢复 `data/toolbox/` 状态） |
+| `selfcheck_plugins.py`、`e2e_launcher.py`、`e2e_crud.py`、`e2e_relocate.py` | 临时目录 / 临时配置副本；不碰真 `config.json` |
 | `e2e_toolbox.py` | 临时测试文件 + `data/toolbox/` 下的导出/状态；自检规则会清掉 |
 | `full_function_test.py` | **会临时修改真 `config.json`**（先备份、`finally` 恢复）；中途强杀有残留风险 |
 | `browser_*.py`、`mobile_audit.py` | 只写 `docs/screenshots/` |

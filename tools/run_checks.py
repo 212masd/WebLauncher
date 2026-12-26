@@ -38,7 +38,11 @@ CHECKS = [
      "group": "fast", "timeout": 120},
     {"id": "rules", "name": "单测 · 分类规则", "script": "test_rules.py", "args": ["-v"],
      "group": "fast", "timeout": 120},
+    {"id": "relocator", "name": "单测 · 锚点重绑", "script": "test_relocator.py", "args": ["-v"],
+     "group": "fast", "timeout": 120},
     {"id": "contract", "name": "接口宪法体检", "script": "lint_contract.py", "args": [],
+     "group": "fast", "timeout": 120},
+    {"id": "favorites", "name": "单测 · 路径收藏夹", "script": "test_favorites.py", "args": [],
      "group": "fast", "timeout": 120},
     # ---- server：自己起临时 uvicorn，不碰 8765 ----
     {"id": "plugins", "name": "插件 HTTP 自检", "script": "selfcheck_plugins.py",
@@ -47,6 +51,8 @@ CHECKS = [
      "args": ["8897"], "group": "server", "timeout": 240},
     {"id": "crud", "name": "CRUD / 搜索镜像 e2e", "script": "e2e_crud.py",
      "args": ["8892"], "group": "server", "timeout": 240},
+    {"id": "relocate", "name": "重绑 / 快捷方式 e2e", "script": "e2e_relocate.py",
+     "args": ["8891"], "group": "server", "timeout": 240},
     {"id": "toolbox", "name": "工具箱插件 e2e", "script": "e2e_toolbox.py",
      "args": [], "group": "server", "timeout": 300},
     # ---- browser：需要本机 Edge ----

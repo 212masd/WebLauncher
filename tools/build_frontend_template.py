@@ -41,7 +41,8 @@ def build_index() -> None:
     t = t.replace("/static/adminlte/css/adminlte.min.css\">",
                   "/static/adminlte/css/adminlte.min.css\">\n"
                   "  <!-- WebLauncher 业务样式：仅作用于内容区，避免污染 AdminLTE -->\n"
-                  "  <link rel=\"stylesheet\" href=\"/static/wl-adminlte.css?v=4\">", 1)
+                  "  <link rel=\"stylesheet\" href=\"/static/wl-adminlte.css?v=7\">\n"
+                  "  <link rel=\"stylesheet\" href=\"/static/explorer.css?v=2\">", 1)
 
     navbar = '''  <nav class="main-header navbar navbar-expand navbar-white navbar-light">
     <ul class="navbar-nav">
@@ -101,6 +102,8 @@ def build_index() -> None:
             <i class="nav-icon fas fa-database"></i><p>应用管家 <span class="right badge badge-info">新</span></p></a></li>
           <li class="nav-item"><a href="/apps/toolbox-logaudit/" class="nav-link">
             <i class="nav-icon fas fa-chart-line"></i><p>日志分析台</p></a></li>
+          <li class="nav-item"><a href="/apps/toolbox-notes/" class="nav-link">
+            <i class="nav-icon fas fa-code"></i><p>轻代码编辑器 <span class="right badge badge-info">新</span></p></a></li>
           <li class="nav-item"><a href="javascript:void(0)" id="nav-admin" class="nav-link">
             <i class="nav-icon fas fa-cogs"></i><p>扫描与插件管理</p></a></li>
         </ul>
@@ -118,6 +121,17 @@ def build_index() -> None:
       <div class="row mb-2">
         <div class="col-sm-8">
           <h1 class="m-0">软件召唤阵 <small class="text-muted">WebLauncher · 局域网启动中心</small></h1>
+        </div>
+        <div class="col-sm-4 text-sm-right mt-2 mt-sm-0">
+          <div class="wl-header-tools">
+            <button id="btn-live" class="rt-toggle active" type="button" title="实时刷新已开启（点击暂停）">
+              <span class="rt-dot"></span><span id="rt-text">实时</span></button>
+            <button id="btn-manual-refresh" class="btn ghost" type="button" title="立即刷新">🔄</button>
+            <div class="wl-view-switch" role="group" aria-label="视图切换">
+              <button id="btn-view-explorer" class="btn" type="button" title="按目录多窗格浏览">📂 目录浏览</button>
+              <button id="btn-view-cards" class="btn" type="button" title="全部应用卡片网格">▦ 卡片视图</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -141,10 +155,42 @@ def build_index() -> None:
         <nav id="plugin-cat-bar" class="cat-bar plugin-cat-bar hidden"></nav>
         <div id="plugin-grid" class="plugin-cats"></div>
       </section>
-      <h2 id="app-title" class="section-title">📦 本机软件 <span id="count" class="count"></span></h2>
-      <nav id="cat-bar" class="cat-bar"></nav>
-      <section id="grid" class="grid"></section>
-      <p id="empty" class="empty hidden">没有匹配的应用 —— 试试「管理 → 重新扫描」</p>
+      <section id="explorer" class="explorer hidden">
+        <div class="exp-bar">
+          <button id="exp-up" class="btn ghost exp-nav" type="button" title="上一级 (Backspace)">⬆</button>
+          <button id="exp-home" class="btn ghost exp-nav" type="button" title="回到扫描根">🏠</button>
+          <nav id="exp-crumb" class="exp-crumb" aria-label="当前目录路径"></nav>
+          <div class="exp-bar-right">
+            <span id="exp-stat" class="exp-stat"></span>
+            <span id="exp-sync" class="exp-sync"></span>
+            <button id="exp-toggle-tree" class="btn ghost exp-nav" type="button" title="显示/隐藏目录树">🌲</button>
+          </div>
+        </div>
+        <div class="exp-panes" id="exp-panes">
+          <aside class="exp-pane exp-tree" id="exp-tree-pane">
+            <div class="exp-pane-head"><span>🗂️ 目录树</span><small>扫描根</small></div>
+            <div class="exp-pane-body" id="exp-tree"></div>
+          </aside>
+          <section class="exp-pane exp-dirs">
+            <div class="exp-pane-head"><span>📁 子文件夹</span><small id="exp-dir-count">0</small></div>
+            <div class="exp-pane-body" id="exp-dirs"></div>
+          </section>
+          <section class="exp-pane exp-apps">
+            <div class="exp-pane-head"><span>🚀 应用 / EXE</span><small id="exp-app-count">0</small></div>
+            <div class="exp-pane-body" id="exp-apps"></div>
+          </section>
+          <aside class="exp-pane exp-detail">
+            <div class="exp-pane-head"><span>ℹ️ 详情</span><small>快捷操作</small></div>
+            <div class="exp-pane-body" id="exp-detail"></div>
+          </aside>
+        </div>
+      </section>
+      <div id="card-view">
+        <h2 id="app-title" class="section-title">📦 本机软件 <span id="count" class="count"></span></h2>
+        <nav id="cat-bar" class="cat-bar"></nav>
+        <section id="grid" class="grid"></section>
+        <p id="empty" class="empty hidden">没有匹配的应用 —— 试试「管理 → 重新扫描」</p>
+      </div>
     </div>
   </section>
   <!-- /.content -->'''
@@ -181,17 +227,17 @@ def build_index() -> None:
       <button id="btn-add-root" class="btn primary">添加</button>
     </div>
     <div id="new-drives" class="new-drives"></div>
-    <button id="btn-rescan" class="btn primary wide">🔄 重新扫描（增量、带预算）</button>
+    <button id="btn-rescan" class="btn primary wide">🔄 重新扫描（手动触发，保留收藏）</button>
 
-    <h3>导入应用（单条 EXE / 批量）</h3>
-    <p class="hint">单条：粘贴一个 EXE 的绝对路径。批量：每行一个绝对路径或目录；勾选递归可收录子目录内 exe（单目录最多 200 条）。</p>
+    <h3>导入应用（EXE / 快捷方式 / 批量）</h3>
+    <p class="hint">单条：粘贴 EXE 或 .lnk / .url 快捷方式的绝对路径。批量：每行一个路径或目录；勾选递归可收录子目录内可启动文件（单目录最多 200 条）。</p>
     <div class="row">
-      <input id="import-exe" class="input" placeholder="D:\\Tools\\App\\App.exe">
+      <input id="import-exe" class="input" placeholder="D:\\Tools\\App\\App.exe 或 .lnk">
       <button id="btn-import-one" class="btn primary">导入</button>
     </div>
     <textarea id="import-lines" class="input" rows="5"
       placeholder="每行一个路径（# 开头为注释）&#10;D:\\Tools\\A\\A.exe&#10;D:\\Games\\B"></textarea>
-    <label class="hint"><input id="import-recursive" type="checkbox"> 目录行递归查找 exe</label>
+    <label class="hint"><input id="import-recursive" type="checkbox"> 目录行递归查找 exe / 快捷方式</label>
     <button id="btn-import-batch" class="btn primary wide">📥 批量导入</button>
 
     <h3>插件</h3>
@@ -223,6 +269,7 @@ def build_index() -> None:
     <select id="wl-edit-cat" class="input"></select>
     <label class="hint"><input id="wl-edit-enabled" type="checkbox"> 在首页显示（取消勾选＝停用）</label>
     <label class="hint"><input id="wl-edit-pinned" type="checkbox"> 置顶</label>
+    <label class="hint"><input id="wl-edit-favorite" type="checkbox"> ⭐ 收藏</label>
     <p class="hint">⚠️「从列表移除」只改 config.json，不会删除磁盘上的任何文件。</p>
     <div class="row">
       <button id="wl-edit-save" class="btn primary">保存</button>
@@ -243,7 +290,8 @@ def build_index() -> None:
 <!-- WebLauncher 插件分类配置（先于业务逻辑加载） -->
 <script src="/static/plugin-categories.js?v=1"></script>
 <!-- WebLauncher 业务逻辑 -->
-<script src="/static/app.js?v=7"></script>'''
+<script src="/static/app.js?v=10"></script>
+<script src="/static/explorer.js?v=3"></script>'''
     t = sub_once(t,
                  r'<!-- jQuery -->.*?<script src="dist/js/adminlte\.min\.js"></script>',
                  scripts, "scripts")

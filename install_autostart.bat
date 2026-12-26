@@ -1,14 +1,22 @@
 @echo off
+chcp 936 >nul
 rem ============================================================
 rem  LanSoftCenter - Install autostart (start hidden at login)
-rem  Copies start_hidden.vbs into the current user's Startup folder.
+rem  Portable: generates a Startup launcher pointing to THIS folder.
 rem ============================================================
-set STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup
-copy /y "%~dp0start_hidden.vbs" "%STARTUP%\LanSoftCenter.vbs" >nul
-if %errorlevel%==0 (
+cd /d "%~dp0"
+set "ROOT=%CD%"
+set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
+set "PYW=%ROOT%\.venv\Scripts\pythonw.exe"
+if not exist "%PYW%" set "PYW=pyw.exe"
+> "%STARTUP%\LanSoftCenter.vbs" echo Set ws = CreateObject("Wscript.Shell")
+>>"%STARTUP%\LanSoftCenter.vbs" echo ws.CurrentDirectory = "%ROOT%"
+>>"%STARTUP%\LanSoftCenter.vbs" echo ws.Run """%PYW%"" ""%ROOT%\run.py""", 0, False
+if errorlevel 1 (
+  echo [FAILED] Could not create the autostart entry.
+) else (
   echo [OK] LanSoftCenter will start silently after you log in.
   echo      Startup entry: %STARTUP%\LanSoftCenter.vbs
-) else (
-  echo [FAILED] Could not copy the autostart entry.
+  echo      Target: %ROOT%\run.py
 )
 pause

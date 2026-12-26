@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🔗 锚点修复中心</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(10px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:13px;padding:9px 16px;border-radius:11px;background:linear-gradient(135deg,var(--indigo),var(--cyan));box-shadow:0 6px 18px rgba(99,102,241,.28)}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .btn.sm{padding:5px 10px;font-size:12px}
+  .kpis{display:flex;gap:26px;flex-wrap:wrap}.kpis div{min-width:96px}.kpis b{display:block;font-size:24px}.kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  .muted{color:var(--muted);font-size:12px}.warn{color:var(--amber);font-size:12px;margin:8px 0}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-red{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.35)}
+  .t-cyan{background:rgba(34,211,238,.14);color:#a5f3fc;border:1px solid rgba(34,211,238,.32)}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;position:sticky;top:0;background:#151d38}
+  .scroll{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+  code{font-family:Consolas,monospace;font-size:11px;color:#a5f3fc;word-break:break-all}
+  select,input[type=text]{background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 8px;font-size:12px;font-family:inherit;max-width:100%}
+  select.sug{width:100%;margin-top:5px}
+  input[type=text].custom{width:100%;margin-top:5px;display:none}
+  .empty{color:var(--muted);padding:24px;text-align:center}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(19,26,51,.96);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:440px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+</style>
+</head>
+<body>
+<header><h1>🔗 锚点修复中心</h1><div class="sub">批量体检失效条目 · 按稳定锚点给出候选路径 · 确认后调用宿主重绑（不直接改 config.json）</div></header>
+
+<section class="card">
+  <div class="kpis" id="kpis">加载中…</div>
+  <div class="warn" id="roots"></div>
+  <div class="row">
+    <button class="btn" id="btn-plan">🔍 生成重绑计划</button>
+    <button class="btn ghost" id="btn-select-high">只勾选高置信度</button>
+    <button class="btn ghost" id="btn-select-none">取消全选</button>
+    <button class="btn" id="btn-apply" disabled>✅ 批量重绑所选</button>
+    <button class="btn ghost" id="btn-export-csv">导出 CSV</button>
+    <button class="btn ghost" id="btn-export-md">导出 Markdown</button>
+  </div>
+  <div class="muted" id="plan-info" style="margin-top:10px"></div>
+</section>
+
+<section class="card">
+  <h2>失效条目候选（可改选或手填新路径）</h2>
+  <div class="scroll" id="table-box"><div class="empty">点击「生成重绑计划」开始体检</div></div>
+</section>
+
+<div id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let plan = null;
+const chosen = new Map();
+
+function toast(msg, isErr) {
+  const t = $("#toast"); t.textContent = msg; t.className = isErr ? "err" : "";
+  t.style.display = "block"; clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.style.display = "none", 4800);
+}
+async function api(path, body) {
+  const opt = body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {};
+  const r = await fetch(path, opt);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+  return d;
+}
+async function loadOverview() {
+  try {
+    const d = await api("/api/overview");
+    $("#kpis").innerHTML = [
+      ["收录总数", d.total], ["失效条目", d.dead, "color:var(--amber)"],
+      ["已带锚点", d.with_anchor], ["快捷方式", d.shortcuts], ["收藏", d.favorite]
+    ].map(([k, v, st]) => `<div><b style="${st||""}">${v}</b><span>${k}</span></div>`).join("");
+    $("#roots").textContent = "扫描根：" + (d.scan_roots || []).join("  |  ") +
+      (d.dead_by_category ? "   ·   失效分类 Top：" + Object.entries(d.dead_by_category).slice(0,4).map(x=>x[0]+"("+x[1]+")").join(" ") : "");
+  } catch (e) { toast("总览加载失败：" + e.message, true); }
+}
+function renderPlan() {
+  if (!plan) return;
+  const items = plan.items || [];
+  const st = plan.stats || {};
+  $("#plan-info").innerHTML = `计划生成：${esc(plan.generated)} · 索引 ${st.index_size} 个候选 · ` +
+    `可匹配 <b>${st.matched}</b>（高置信 ${st.high}）· 未匹配 ${st.unmatched} · 耗时 ${st.elapsed}s`;
+  if (!items.length) { $("#table-box").innerHTML = '<div class="empty">🎉 没有失效条目，无需修复</div>'; return; }
+  const rows = items.map((it, i) => {
+    const cands = it.candidates || [];
+    const conf = cands.length ? cands[0].confidence : "none";
+    const confTag = conf === "high" ? '<span class="tag t-green">高置信</span>'
+      : conf === "medium" ? '<span class="tag t-amber">中置信</span>'
+      : '<span class="tag t-red">未匹配</span>';
+    const opts = cands.map((c, j) =>
+      `<option value="${esc(c.path)}" ${j===0?"selected":""}>${c.score}分 · ${esc(c.path)}</option>`).join("");
+    return `<tr data-id="${esc(it.id)}">
+      <td><input type="checkbox" class="pick"></td>
+      <td><b>${esc(it.name)}</b><br><span class="muted">${esc(it.category)} · ${esc(it.kind)}</span></td>
+      <td>${confTag}<br><code>${esc(it.old_exe || it.old_dir)}</code></td>
+      <td>
+        ${cands.length ? `<select class="sug">${opts}</select>` : ""}
+        <input type="text" class="custom" placeholder="手动填写新的 exe / 文件夹绝对路径">
+        <button class="btn ghost sm custom-btn" type="button">✎ 手填</button>
+      </td>
+    </tr>`;
+  }).join("");
+  $("#table-box").innerHTML = `<table><thead><tr>
+    <th style="width:34px"></th><th style="width:150px">应用</th><th style="width:34%">原路径 / 置信度</th><th>重绑目标</th>
+  </tr></thead><tbody>${rows}</tbody></table>`;
+  document.querySelectorAll("#table-box tbody tr").forEach(tr => {
+    const pick = tr.querySelector(".pick");
+    const sel = tr.querySelector(".sug");
+    const inp = tr.querySelector(".custom");
+    const cbtn = tr.querySelector(".custom-btn");
+    const id = tr.dataset.id;
+    const sync = () => {
+      const p = inp.style.display !== "none" ? inp.value.trim() : (sel ? sel.value : "");
+      if (p) chosen.set(id, p); else chosen.delete(id);
+      $("#btn-apply").disabled = chosen.size === 0;
+    };
+    pick.onchange = () => { if (pick.checked && !(sel || inp.value.trim())) pick.checked = false; sync(); };
+    if (sel) sel.onchange = () => { pick.checked = true; sync(); };
+    cbtn.onclick = () => {
+      const show = inp.style.display === "none";
+      inp.style.display = show ? "block" : "none";
+      if (show) { inp.value = sel ? sel.value : ""; inp.focus(); }
+      pick.checked = true; sync();
+    };
+    inp.oninput = () => { pick.checked = !!inp.value.trim(); sync(); };
+  });
+}
+$("#btn-plan").onclick = async () => {
+  const b = $("#btn-plan"); b.disabled = true; b.textContent = "扫描中…";
+  chosen.clear();
+  try {
+    plan = await api("/api/plan", {});
+    renderPlan();
+    toast(`✅ 计划完成：${plan.stats.matched} / ${plan.stats.dead} 条找到候选`);
+  } catch (e) { toast("生成计划失败：" + e.message, true); }
+  finally { b.disabled = false; b.textContent = "🔍 重新生成计划"; }
+};
+$("#btn-select-high").onclick = () => {
+  if (!plan) return;
+  chosen.clear();
+  document.querySelectorAll("#table-box tbody tr").forEach(tr => {
+    const it = plan.items.find(x => x.id === tr.dataset.id);
+    const pick = tr.querySelector(".pick");
+    const sel = tr.querySelector(".sug");
+    const ok = it && it.candidates.length && it.candidates[0].confidence === "high";
+    pick.checked = !!ok;
+    if (ok && sel) chosen.set(tr.dataset.id, sel.value);
+  });
+  $("#btn-apply").disabled = chosen.size === 0;
+  toast(`已勾选 ${chosen.size} 条高置信度候选`);
+};
+$("#btn-select-none").onclick = () => {
+  chosen.clear();
+  document.querySelectorAll("#table-box .pick").forEach(c => c.checked = false);
+  $("#btn-apply").disabled = true;
+};
+$("#btn-apply").onclick = async () => {
+  if (!plan || !chosen.size) return;
+  if (!confirm(`确认将选中的 ${chosen.size} 条失效条目重绑到新路径吗？`)) return;
+  const b = $("#btn-apply"); b.disabled = true; b.textContent = "重绑中…";
+  try {
+    const r = await api("/api/apply", {token: plan.token, choices: Object.fromEntries(chosen)});
+    toast(`✅ 成功 ${r.ok_count} 条，失败 ${r.fail_count} 条` +
+      (r.fail_items.length ? "；" + r.fail_items.slice(0,2).map(x=>x.detail).join("；") : ""), r.fail_count > 0);
+    await loadOverview();
+    plan = await api("/api/plan", {}); chosen.clear(); renderPlan();
+  } catch (e) { toast("重绑失败：" + e.message, true); }
+  finally { b.textContent = "✅ 批量重绑所选"; }
+};
+async function exportAs(fmt) {
+  try {
+    const d = await api("/api/export");
+    const txt = fmt === "csv" ? d.csv : d.markdown;
+    const blob = new Blob([txt], {type:"text/plain;charset=utf-8"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "失效条目清单_" + new Date().toISOString().slice(0,10) + "." + fmt;
+    a.click(); URL.revokeObjectURL(a.href);
+    toast(`✅ 已导出 ${d.count} 条`);
+  } catch (e) { toast("导出失败：" + e.message, true); }
+}
+$("#btn-export-csv").onclick = () => exportAs("csv");
+$("#btn-export-md").onclick = () => exportAs("md");
+loadOverview();
+</script>
+</body>
+</html>

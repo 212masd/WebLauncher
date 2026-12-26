@@ -30,3 +30,9 @@ data/
 # 小浣熊 / Box-Agent 会话与临时目录
 .box-agent/
 .box-agent-scratch/
+
+# 配置备份（同样含密码哈希与个人软件清单，禁止入库）
+config_backups/
+
+# 与 WebLauncher 无关的本地分析数据
+pvz-hybrid-analysis/
