@@ -4,18 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WebLauncher · 软件召唤阵</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23f472b6'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%9A%80%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/wl-ui.css?v=8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233b82f6'/%3E%3Ctext x='32' y='44' font-size='32' text-anchor='middle' fill='%23fff'%3E%E2%96%B8%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/wl-ui.css?v=9">
 </head>
 <body>
 <div class="app">
   <div class="sidebar-scrim" id="sidebar-scrim"></div>
 
-  <!-- 侧栏：与 9987 同款玻璃体系 -->
   <aside class="sidebar" id="wl-sidebar">
-    <div class="sidebar-ambient"></div>
     <div class="brand">
-      <div class="brand-mark">🚀</div>
+      <div class="brand-mark">▶</div>
       <div class="brand-text">
         <strong>WebLauncher</strong>
         <small>软件召唤阵 · LAN</small>
@@ -32,10 +30,10 @@
           <span class="nav-ico">📁</span><span class="nav-label">按目录分类</span>
         </button>
         <button type="button" class="nav-item" id="nav-tags" data-view="tags">
-          <span class="nav-ico">🏷️</span><span class="nav-label">按作用标签</span>
+          <span class="nav-ico">🏷</span><span class="nav-label">按作用标签</span>
         </button>
         <button type="button" class="nav-item" id="nav-explorer" data-view="explorer">
-          <span class="nav-ico">🗂️</span><span class="nav-label">四窗格浏览</span>
+          <span class="nav-ico">🗂</span><span class="nav-label">四窗格浏览</span>
         </button>
         <button type="button" class="nav-item" id="nav-plugins" data-view="plugins">
           <span class="nav-ico">🧩</span><span class="nav-label">插件应用</span>
@@ -45,10 +43,10 @@
       <div class="nav-divider"></div>
       <div class="nav-group">快捷入口</div>
       <nav class="nav">
-        <a class="nav-item" href="/apps/app-manager/"><span class="nav-ico">🗄️</span><span class="nav-label">应用管家</span><span class="nav-badge soft">新</span></a>
+        <a class="nav-item" href="/apps/app-manager/"><span class="nav-ico">🗄</span><span class="nav-label">应用管家</span></a>
         <a class="nav-item" href="/apps/toolbox-logaudit/"><span class="nav-ico">📈</span><span class="nav-label">日志分析台</span></a>
         <a class="nav-item" href="/apps/toolbox-notes/"><span class="nav-ico">📝</span><span class="nav-label">轻代码编辑器</span></a>
-        <button type="button" class="nav-item" id="nav-admin"><span class="nav-ico">⚙️</span><span class="nav-label">扫描与插件管理</span></button>
+        <button type="button" class="nav-item" id="nav-admin"><span class="nav-ico">⚙</span><span class="nav-label">扫描与插件管理</span></button>
       </nav>
       <div class="nav-divider"></div>
       <div class="nav-group">目录根</div>
@@ -62,16 +60,15 @@
         <div class="status-card-top"><span class="pulse-dot"></span><strong>局域网服务在线</strong><span class="latency" id="side-sync">--:--</span></div>
         <div class="status-card-meta"><span id="side-count">0 个软件</span><span id="side-tag-count">0 个标签</span></div>
       </div>
-      <div class="side-ver">v6 · 目录 × 标签 · 深浅模式</div>
+      <div class="side-ver">v8 · 轻量统一 · 深浅模式</div>
     </div>
   </aside>
 
-  <!-- 主区域 -->
   <div class="main">
     <header class="topbar">
       <button class="icon-btn menu-btn" id="btn-menu" type="button" title="展开菜单">☰</button>
       <div class="top-title">
-        <div class="breadcrumb"><span>WebLauncher</span><span>/</span><strong id="top-title">软件召唤阵</strong></div>
+        <div class="breadcrumb"><strong id="top-title">软件召唤阵</strong></div>
         <p id="top-sub">按目录与用途标签，一秒找到要打开的软件</p>
       </div>
       <div class="top-actions">
@@ -92,37 +89,19 @@
 
     <div class="content" id="wl-app-root">
       <div class="container-fluid">
-        <!-- Hero -->
-        <section class="hero">
-          <div class="hero-copy">
-            <div class="hero-eyebrow"><span class="live-dot"></span> LAN LAUNCH CENTER · WEBLAUNCHER</div>
-            <h1>软件召唤阵<small>单端口直达 · 目录 × 标签双维度软件启动中心</small></h1>
-            <p>同一个软件，既能按所在目录找，也能按用途标签找；点开即用，不折腾。</p>
-          </div>
-          <div class="hero-stats">
-            <div class="hero-stat"><strong id="hero-apps">0</strong><span>收录软件</span></div>
-            <div class="hero-stat"><strong id="hero-dirs">0</strong><span>目录根</span></div>
-            <div class="hero-stat"><strong id="hero-tags">0</strong><span>用途标签</span></div>
-            <div class="hero-stat"><strong id="hero-plugins">0</strong><span>插件应用</span></div>
-          </div>
-          <div class="hero-tools">
+        <!-- 统计栏（替代原 Hero + KPI） -->
+        <section class="statline">
+          <div class="stat"><strong id="stat-apps">0</strong><span>软件</span></div>
+          <div class="stat"><strong id="stat-dirs">0</strong><span>目录</span></div>
+          <div class="stat"><strong id="stat-tags">0</strong><span>标签</span></div>
+          <div class="stat"><strong id="stat-plugins">0</strong><span>插件</span></div>
+          <div class="stat warn"><strong id="stat-stale">0</strong><span>失效</span></div>
+          <div class="statline-right">
             <div class="view-switch" role="group" aria-label="视图切换">
               <button id="btn-view-cards" class="btn active" type="button" title="双维度软件库">▦ 软件库</button>
-              <button id="btn-view-explorer" class="btn" type="button" title="四窗格目录浏览">🗂️ 目录浏览</button>
+              <button id="btn-view-explorer" class="btn" type="button" title="四窗格目录浏览">🗂 目录浏览</button>
             </div>
           </div>
-        </section>
-
-        <!-- KPI -->
-        <section class="kpis">
-          <div class="kpi"><div class="kpi-top"><span class="kpi-ico">📦</span><span class="kpi-label">收录软件</span></div>
-            <div class="kpi-num" id="kpi-apps">0</div><div class="kpi-sub" id="kpi-apps-sub">来自全部扫描目录</div><div class="kpi-bar"></div></div>
-          <div class="kpi"><div class="kpi-top"><span class="kpi-ico">📁</span><span class="kpi-label">目录分组</span></div>
-            <div class="kpi-num" id="kpi-dirs">0</div><div class="kpi-sub" id="kpi-dirs-sub">按真实目录层级聚合</div><div class="kpi-bar" style="background:linear-gradient(90deg,#22d3ee,#3b82f6)"></div></div>
-          <div class="kpi"><div class="kpi-top"><span class="kpi-ico">🏷️</span><span class="kpi-label">功能标签</span></div>
-            <div class="kpi-num" id="kpi-tags">0</div><div class="kpi-sub">一个软件可拥有多个标签</div><div class="kpi-bar" style="background:linear-gradient(90deg,#a78bfa,#f472b6)"></div></div>
-          <div class="kpi"><div class="kpi-top"><span class="kpi-ico">⭐</span><span class="kpi-label">收藏 / 失效</span></div>
-            <div class="kpi-num" id="kpi-fav">0</div><div class="kpi-sub" id="kpi-stale">0 个路径失效</div><div class="kpi-bar" style="background:linear-gradient(90deg,#fbbf24,#f43f5e)"></div></div>
         </section>
 
         <div id="drive-banner" class="banner hidden"></div>
@@ -155,7 +134,7 @@
           </div>
           <div class="exp-panes" id="exp-panes">
             <aside class="exp-pane exp-tree" id="exp-tree-pane">
-              <div class="exp-pane-head"><span>🗂️ 目录树</span><small>扫描根</small></div>
+              <div class="exp-pane-head"><span>🗂 目录树</span><small>扫描根</small></div>
               <div class="exp-pane-body" id="exp-tree"></div>
             </aside>
             <section class="exp-pane exp-dirs">
@@ -163,11 +142,11 @@
               <div class="exp-pane-body" id="exp-dirs"></div>
             </section>
             <section class="exp-pane exp-apps">
-              <div class="exp-pane-head"><span>🚀 应用 / EXE</span><small id="exp-app-count">0</small></div>
+              <div class="exp-pane-head"><span>▶ 应用 / EXE</span><small id="exp-app-count">0</small></div>
               <div class="exp-pane-body" id="exp-apps"></div>
             </section>
             <aside class="exp-pane exp-detail">
-              <div class="exp-pane-head"><span>ℹ️ 详情</span><small>快捷操作</small></div>
+              <div class="exp-pane-head"><span>ℹ 详情</span><small>快捷操作</small></div>
               <div class="exp-pane-body" id="exp-detail"></div>
             </aside>
           </div>
@@ -188,7 +167,7 @@
             <div class="tax-main">
               <div class="tax-panel">
                 <div class="tax-head">
-                  <h3>🏷️ 软件作用标签</h3>
+                  <h3>🏷 软件作用标签</h3>
                   <span class="tax-sub">可多选 · 同时叠加目录筛选</span>
                 </div>
                 <div class="tag-bar" id="tag-bar"></div>
@@ -214,7 +193,7 @@
 
 <!-- 管理抽屉 -->
 <aside id="drawer" class="drawer hidden">
-  <div class="drawer-head"><h2>⚙️ 管理</h2><button id="btn-close-drawer" class="btn ghost" type="button">✕</button></div>
+  <div class="drawer-head"><h2>⚙ 管理</h2><button id="btn-close-drawer" class="btn ghost" type="button">✕</button></div>
   <div class="drawer-body">
     <h3>扫描目录（按盘符稳健扫描，浅层识别主程序）</h3>
     <ul id="roots-list" class="roots-list"></ul>
@@ -238,7 +217,7 @@
 
     <h3>插件</h3>
     <ul id="plugin-list" class="roots-list"></ul>
-    <button id="btn-reload-plugins" class="btn ghost wide" type="button">♻️ 重新加载插件</button>
+    <button id="btn-reload-plugins" class="btn ghost wide" type="button">♻ 重新加载插件</button>
 
     <h3>修改密码</h3>
     <input id="old-pwd" class="input" type="password" placeholder="旧密码">
@@ -269,7 +248,7 @@
     <label class="hint"><input id="wl-edit-enabled" type="checkbox"> 在首页显示（取消勾选＝停用）</label>
     <label class="hint"><input id="wl-edit-pinned" type="checkbox"> 置顶</label>
     <label class="hint"><input id="wl-edit-favorite" type="checkbox"> ⭐ 收藏</label>
-    <p class="hint">⚠️「从列表移除」只改 config.json，不会删除磁盘上的任何文件。</p>
+    <p class="hint">⚠「从列表移除」只改 config.json，不会删除磁盘上的任何文件。</p>
     <div class="row">
       <button id="wl-edit-save" class="btn primary" type="button">保存</button>
       <button id="wl-edit-del" class="btn danger" type="button">从列表移除</button>
@@ -278,9 +257,9 @@
 </div>
 <div id="toast" class="toast hidden"></div>
 
-<script src="/static/plugin-categories.js?v=2"></script>
-<script src="/static/app.js?v=12"></script>
-<script src="/static/explorer.js?v=5"></script>
-<script src="/static/wl-shell.js?v=1"></script>
+<script src="/static/plugin-categories.js?v=3"></script>
+<script src="/static/app.js?v=13"></script>
+<script src="/static/explorer.js?v=6"></script>
+<script src="/static/wl-shell.js?v=2"></script>
 </body>
 </html>

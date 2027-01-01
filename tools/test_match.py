@@ -77,7 +77,7 @@ class FrontendMirrorTest(unittest.TestCase):
         with open(os.path.join(ROOT, "frontend", "index.html"), encoding="utf-8") as f:
             html = f.read()
         self.assertRegex(html, r'/static/app\.js\?v=\d+')
-        self.assertRegex(html, r'/static/wl-adminlte\.css\?v=\d+')
+        self.assertRegex(html, r'/static/wl-ui\.css\?v=\d+')
         self.assertRegex(html, r'/static/plugin-categories\.js\?v=\d+')
         self.assertLess(html.index("/static/plugin-categories.js"), html.index("/static/app.js"),
                         "plugin-categories.js 必须在 app.js 之前加载，否则 WL_PLUGIN_CATS 为空")

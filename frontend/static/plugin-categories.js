@@ -64,7 +64,7 @@ window.WL_PLUGIN_CATS = {
     }
   },
 
-  /* 当前 40 个插件的显式归属 */
+  /* 当前 41 个插件的显式归属 */
   map: {
     "toolbox-sizes": "files",
     "toolbox-dupes": "files",
@@ -74,6 +74,7 @@ window.WL_PLUGIN_CATS = {
     "toolbox-backup": "files",
     "toolbox-archive": "files",
     "toolbox-clean": "files",
+    "toolbox-filegen": "files",
 
     "toolbox-encoding": "data",
     "toolbox-csv": "data",

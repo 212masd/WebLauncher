@@ -49,6 +49,7 @@
 | `test_rules.py` | 分类规则单测：序号清洗、目录映射、关键词、JSON 损坏回退、mtime 热加载 | `.venv\Scripts\python.exe tools\test_rules.py -v` |
 | `test_relocator.py` | 稳定锚点单测：目录移动/改名重绑、收藏保留、快捷方式识别、僵尸条目清理 | `.venv\Scripts\python.exe tools\test_relocator.py -v` |
 | `test_favorites.py` | `toolbox-favorites` 插件回归：容错解析、导入去重、改名、打开目录/启动、导出恢复、401 | `.venv\Scripts\python.exe tools\test_favorites.py` |
+| `fast_name_rebind.py` | 命令行版文件名快速重绑：按 EXE 名秒级索引，`--apply` 自动备份后重绑，`--unmatched` 列无候选条目 | `.venv\Scripts\python.exe tools\fast_name_rebind.py "D:\目录" [--apply]` |
 | `lint_contract.py` | 扫描前端 `fetch`/`api` 路径，核对是否都在 `docs/接口宪法.md` 登记 | `.venv\Scripts\python.exe tools\lint_contract.py` |
 | `run_checks.py` | 按组串行跑上面的检查，汇总通过/失败/耗时 | `.venv\Scripts\python.exe tools\run_checks.py` |
 

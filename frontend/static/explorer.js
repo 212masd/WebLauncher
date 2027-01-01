@@ -7,9 +7,10 @@
  */
 (function () {
   "use strict";
-  const $ = s => document.querySelector(s);
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
-    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const U = window.WLUtil || {};
+  const $ = U.$ || (s => document.querySelector(s));
+  const esc = U.esc || (s => String(s == null ? "" : s).replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
   const keyOf = p => String(p || "").replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
   const VIEW_KEY = "wl_view_mode";
 
@@ -52,6 +53,15 @@
     seq: 0,
     diskSig: "",
   };
+  const CACHE_MAX = 80;   // 浏览缓存 LRU 上限，防止长时间使用内存膨胀
+
+  function cachePut(k, v) {
+    if (EX.cache.has(k)) EX.cache.delete(k);
+    EX.cache.set(k, v);
+    while (EX.cache.size > CACHE_MAX) {
+      EX.cache.delete(EX.cache.keys().next().value);
+    }
+  }
 
   function buildIndex() {
     const idx = { appsByDir: new Map(), appByExe: new Map(), countByDir: new Map(), tree: new Map() };
@@ -115,11 +125,11 @@
     if (EX.cache.has(k)) return EX.cache.get(k);
     try {
       const data = await window.api("/api/browse?path=" + encodeURIComponent(path));
-      EX.cache.set(k, data);
+      cachePut(k, data);
       if (path === EX.path) EX.diskSig = diskSignature(data);
       return data;
     } catch (e) {
-      EX.cache.set(k, { path, parent: parentOf(path), dirs: [], exes: [] });
+      cachePut(k, { path, parent: parentOf(path), dirs: [], exes: [] });
       return null;
     }
   }
@@ -398,7 +408,7 @@
     const siblings = items.filter(x => x._imported !== false && x.exe && x.exe !== item.exe).length;
     box.innerHTML = `
       <div class="detail-card">
-        <div class="detail-hero" style="background:${esc((st.gradient || {})[item.category] || "linear-gradient(135deg,#6366f1,#22d3ee)")}">
+        <div class="detail-hero">
           <span>${esc((st.emoji || {})[item.category] || "🚀")}</span>
         </div>
         <h3>${esc(item.name)}${item.pinned ? " 📌" : ""}</h3>
@@ -479,7 +489,7 @@
       const sig = diskSignature(data);
       if (force || sig !== EX.diskSig) {
         EX.diskSig = sig;
-        EX.cache.set(keyOf(EX.path), data);
+        cachePut(keyOf(EX.path), data);
         renderPanes(EX.path);
         return true;
       }
