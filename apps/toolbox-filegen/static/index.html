@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📄 批量文件生成器</title>
+<style>
+  :root{--bg1:#0b1020;--bg2:#131a33;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--text:#e8ecf5;--muted:#9aa5c0;--indigo:#6366f1;--cyan:#22d3ee;--red:#f87171;--amber:#fbbf24;--green:#34d399;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));padding:22px 26px 48px}
+  header{margin-bottom:16px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:5px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px}
+  h2{font-size:15px;margin:0 0 10px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{border:none;cursor:pointer;color:#fff;font-size:13px;padding:9px 16px;border-radius:10px;background:linear-gradient(135deg,var(--indigo),var(--cyan))}
+  .btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.08);border:1px solid var(--line)}
+  .btn.sm{padding:5px 10px;font-size:12px}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tab{flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.2);color:var(--muted);font-weight:600;font-size:13px;cursor:pointer}
+  .tab.active{background:linear-gradient(135deg,var(--indigo),var(--cyan));border:none;color:#fff}
+  textarea,input[type=text],input[type=number]{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit;outline:none}
+  textarea{min-height:74px;resize:vertical;line-height:1.6}
+  textarea:focus,input:focus{border-color:var(--cyan)}
+  .hint{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.6}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.2);color:var(--muted);cursor:pointer;font:12px Consolas,monospace}
+  .chip:hover{border-color:var(--cyan);color:var(--cyan)}
+  .chip.active{background:var(--indigo);border-color:var(--indigo);color:#fff}
+  .paths{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .path-btn{padding:5px 11px;border-radius:8px;border:1px dashed var(--line);background:rgba(0,0,0,.2);color:var(--muted);cursor:pointer;font:12px Consolas,monospace;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .path-btn:hover,.path-btn.active{border-style:solid;border-color:var(--cyan);color:#a5f3fc}
+  .path-btn.saved::before{content:"★ ";color:var(--amber)}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(90px,1fr));gap:10px}
+  .res{margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid var(--line);display:none;font-size:13px}
+  .res.show{display:block}.res.ok{border-color:rgba(52,211,153,.45);color:#a7f3d0}.res.err{border-color:rgba(248,113,113,.45);color:#fecaca}
+  .files{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;max-height:160px;overflow:auto}
+  .file{padding:2px 7px;border-radius:6px;font:12px Consolas,monospace;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text)}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>📄 批量文件生成器</h1>
+  <div class="sub">WebLauncher 热加载插件 · 复用 D:\下载\01\filegen.py · 支持绝对路径与路径记忆</div>
+</header>
+
+<div class="card">
+  <h2>1. 数字来源</h2>
+  <div class="tabs">
+    <button class="tab active" id="tab-list" type="button">输入一串数字</button>
+    <button class="tab" id="tab-range" type="button">选择区间（1-10）</button>
+  </div>
+  <div id="panel-list">
+    <label>数字列表</label>
+    <textarea id="numbers" placeholder="例如：1, 2, 3, 5, 8&#10;也支持区间混写：1, 3-6, 10">1, 2, 3, 4, 5</textarea>
+    <div class="hint">逗号 / 空格 / 换行分隔，支持 3-6、1~5 区间，自动去重升序。</div>
+  </div>
+  <div id="panel-range" class="hidden">
+    <div class="grid3">
+      <div><label>起始数字</label><input id="start" type="number" value="1"></div>
+      <div><label>结束数字</label><input id="end" type="number" value="10"></div>
+      <div><label>步长</label><input id="step" type="number" value="1"></div>
+    </div>
+    <div class="paths">
+      <button class="path-btn" type="button" data-range="1,10">1-10（10 个）</button>
+      <button class="path-btn" type="button" data-range="1,20">1-20（20 个）</button>
+      <button class="path-btn" type="button" data-range="1,50">1-50（50 个）</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2. 生成到哪个绝对路径</h2>
+  <label>目标目录（绝对路径）</label>
+  <input id="out-dir" type="text" placeholder="例如 D:\下载\01\output">
+  <div class="row" style="margin-top:10px;">
+    <button class="btn ghost sm" id="btn-remember" type="button">★ 记住此路径</button>
+    <button class="btn ghost sm" id="btn-forget" type="button">移除记忆</button>
+  </div>
+  <div style="margin-top:14px;"><label>默认绝对路径</label><div class="paths" id="default-paths"></div></div>
+  <div style="margin-top:12px;"><label>已记住的绝对路径</label><div class="paths" id="saved-paths"></div></div>
+  <div class="hint">点击路径即可填入；成功生成后会自动记住该绝对目录（最多 12 条），系统关键目录会被安全拦截。</div>
+</div>
+
+<div class="card">
+  <h2>3. 后缀与内容</h2>
+  <label>内置后缀</label>
+  <div class="chips" id="ext-chips"></div>
+  <div class="row" style="margin-top:10px;">
+    <label style="white-space:nowrap;margin:0;">自定义后缀</label>
+    <input id="custom-ext" type="text" placeholder="例如 abc" style="max-width:180px;">
+    <button class="btn ghost sm" id="use-custom" type="button">使用自定义</button>
+  </div>
+  <div style="margin-top:14px;">
+    <label>文件内容（可选，{n} 替换为当前数字）</label>
+    <textarea id="content" placeholder="留空创建空文件" style="min-height:56px;"></textarea>
+  </div>
+  <label class="hint" style="display:flex;align-items:center;gap:7px;cursor:pointer;"><input id="overwrite" type="checkbox" checked> 已存在同名文件时覆盖</label>
+  <div class="row" style="margin-top:16px;">
+    <button class="btn ghost" id="btn-preview" type="button">预览文件清单</button>
+    <button class="btn" id="btn-create" type="button">创建文件</button>
+  </div>
+  <div class="res" id="result"></div>
+</div>
+
+<script>
+const API = "/apps/toolbox-filegen/api";
+const $ = id => document.getElementById(id);
+let defaultExts = ['txt','bat','md','py','json','js','html','css','csv','yaml','ini','log','sh','ps1','c','cpp','java','go','rs'];
+let selectedExt = 'txt', defaultPaths = [], savedPaths = [];
+
+async function api(path, body) {
+  const opt = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const r = await fetch(API + path, opt);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+  return d;
+}
+function show(ok, text, files) {
+  const box = $('result');
+  box.className = 'res show ' + (ok ? 'ok' : 'err');
+  box.textContent = text;
+  if (files && files.length) {
+    const wrap = document.createElement('div'); wrap.className = 'files';
+    files.forEach(f => { const s = document.createElement('span'); s.className = 'file'; s.textContent = f; wrap.appendChild(s); });
+    box.appendChild(wrap);
+  }
+}
+function setMode(mode) {
+  const isRange = mode === 'range';
+  $('panel-list').classList.toggle('hidden', isRange);
+  $('panel-range').classList.toggle('hidden', !isRange);
+  $('tab-list').classList.toggle('active', !isRange);
+  $('tab-range').classList.toggle('active', isRange);
+}
+$('tab-list').onclick = () => setMode('list');
+$('tab-range').onclick = () => setMode('range');
+document.querySelectorAll('[data-range]').forEach(b => b.onclick = () => {
+  const [s, e] = b.dataset.range.split(',');
+  $('start').value = s; $('end').value = e; $('step').value = 1;
+  setMode('range');
+});
+
+function renderExts() {
+  $('ext-chips').innerHTML = '';
+  defaultExts.forEach(ext => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'chip' + (selectedExt === ext ? ' active' : '');
+    b.textContent = '.' + ext;
+    b.onclick = () => { selectedExt = ext; $('custom-ext').value = ''; renderExts(); };
+    $('ext-chips').appendChild(b);
+  });
+}
+$('use-custom').onclick = () => {
+  const v = $('custom-ext').value.trim().replace(/^\./, '').toLowerCase();
+  if (!v) { show(false, '请先输入自定义后缀'); return; }
+  selectedExt = v; renderExts(); show(true, '已选择自定义后缀：.' + v);
+};
+
+function renderPaths() {
+  [['default-paths', defaultPaths, false], ['saved-paths', savedPaths, true]].forEach(([id, list, saved]) => {
+    const box = $(id); box.innerHTML = '';
+    list.forEach(p => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'path-btn' + (saved ? ' saved' : '') + ($('out-dir').value.trim() === p ? ' active' : '');
+      b.textContent = p; b.title = p;
+      b.onclick = () => { $('out-dir').value = p; renderPaths(); };
+      box.appendChild(b);
+    });
+  });
+}
+$('out-dir').addEventListener('input', renderPaths);
+$('btn-remember').onclick = async () => {
+  const p = $('out-dir').value.trim();
+  if (!p) { show(false, '请先填写绝对路径'); return; }
+  try { const d = await api('/paths', { action: 'add', path: p }); savedPaths = d.paths; renderPaths(); show(true, d.message + '：' + p); }
+  catch (e) { show(false, e.message); }
+};
+$('btn-forget').onclick = async () => {
+  const p = $('out-dir').value.trim();
+  if (!p) { show(false, '请先填写绝对路径'); return; }
+  try { const d = await api('/paths', { action: 'remove', path: p }); savedPaths = d.paths; renderPaths(); show(true, d.message + '：' + p); }
+  catch (e) { show(false, e.message); }
+};
+
+function payload(dryRun) {
+  const isRange = $('tab-range').classList.contains('active');
+  const p = { ext: selectedExt, outputDir: $('out-dir').value.trim(),
+              content: $('content').value, overwrite: $('overwrite').checked };
+  if (isRange) p.range = { start: Number($('start').value), end: Number($('end').value), step: Number($('step').value) || 1 };
+  else p.numbersText = $('numbers').value;
+  return dryRun ? Object.assign(p, { dryRun: true }) : p;
+}
+async function run(dryRun, btn) {
+  btn.disabled = true;
+  try {
+    const d = await api(dryRun ? '/preview' : '/create', payload(dryRun));
+    if (d.savedPaths) { savedPaths = d.savedPaths; renderPaths(); }
+    show(true, d.message + ' ｜ 后缀 .' + d.ext + ' ｜ 目录：' + d.outputDir, dryRun ? d.planned : d.created);
+  } catch (e) { show(false, e.message); }
+  finally { btn.disabled = false; }
+}
+$('btn-preview').onclick = e => run(true, e.currentTarget);
+$('btn-create').onclick = e => run(false, e.currentTarget);
+
+api('/config').then(d => {
+  defaultExts = d.defaultExtensions || defaultExts;
+  defaultPaths = d.defaultPaths || [];
+  savedPaths = d.savedPaths || [];
+  renderExts(); renderPaths();
+  if (!$('out-dir').value.trim()) $('out-dir').value = savedPaths[0] || defaultPaths[0] || '';
+  renderPaths();
+}).catch(e => show(false, '加载配置失败：' + e.message));
+renderExts();
+</script>
+</body>
+</html>

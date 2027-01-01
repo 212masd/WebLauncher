@@ -1,271 +1,286 @@
 <!DOCTYPE html>
-<!--
-This is a starter template page. Use this page to start your new project from
-scratch. This page gets rid of all links and provides the needed markup only.
--->
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WebLauncher · 软件召唤阵</title>
-
-  <!-- Font Awesome Icons -->
-  <link rel="stylesheet" href="/static/adminlte/plugins/fontawesome-free/css/all.min.css">
-  <!-- Theme style -->
-  <link rel="stylesheet" href="/static/adminlte/css/adminlte.min.css">
-  <!-- WebLauncher 业务样式：仅作用于内容区，避免污染 AdminLTE -->
-  <link rel="stylesheet" href="/static/wl-adminlte.css?v=7">
-  <link rel="stylesheet" href="/static/explorer.css?v=2">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23f472b6'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%9A%80%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/wl-ui.css?v=8">
 </head>
-<body class="hold-transition sidebar-mini">
-<div class="wrapper">
+<body>
+<div class="app">
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
 
-  <!-- Navbar -->
-  <nav class="main-header navbar navbar-expand navbar-white navbar-light">
-    <ul class="navbar-nav">
-      <li class="nav-item">
-        <a class="nav-link" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
-      </li>
-      <li class="nav-item d-none d-sm-inline-block">
-        <a href="/" class="nav-link">首页</a>
-      </li>
-    </ul>
-    <form class="form-inline ml-3" onsubmit="return false">
-      <div class="input-group input-group-sm">
-        <input id="search" class="form-control form-control-navbar" type="search"
-               placeholder="搜索本机软件…" autocomplete="off" aria-label="搜索本机软件">
-        <div class="input-group-append">
-          <button class="btn btn-navbar" type="button"><i class="fas fa-search"></i></button>
-        </div>
+  <!-- 侧栏：与 9987 同款玻璃体系 -->
+  <aside class="sidebar" id="wl-sidebar">
+    <div class="sidebar-ambient"></div>
+    <div class="brand">
+      <div class="brand-mark">🚀</div>
+      <div class="brand-text">
+        <strong>WebLauncher</strong>
+        <small>软件召唤阵 · LAN</small>
       </div>
-    </form>
-    <ul class="navbar-nav ml-auto">
-      <li class="nav-item">
-        <a class="nav-link" href="javascript:void(0)" id="btn-admin" title="管理">
-          <i class="fas fa-cog"></i><span class="d-none d-sm-inline"> 管理</span></a>
-      </li>
-      <li class="nav-item d-none d-sm-inline-block">
-        <a href="/apps/app-manager/" class="nav-link" title="应用管家（SQLite + Vue 3）">
-          <i class="fas fa-th-large"></i> 应用管家</a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link" href="javascript:void(0)" id="btn-logout" title="退出">
-          <i class="fas fa-sign-out-alt"></i><span class="d-none d-sm-inline"> 退出</span></a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link" data-widget="fullscreen" href="#" role="button"><i class="fas fa-expand-arrows-alt"></i></a>
-      </li>
-    </ul>
-  </nav>
-  <!-- /.navbar -->
-
-  <!-- Main Sidebar Container -->
-  <aside class="main-sidebar sidebar-dark-primary elevation-4">
-    <a href="/" class="brand-link">
-      <span class="brand-text font-weight-light">🌸 WebLauncher</span>
-    </a>
-    <div class="sidebar">
-      <div class="user-panel mt-3 pb-3 mb-3 d-flex">
-        <div class="info"><a href="/" class="d-block">局域网启动中心</a></div>
-      </div>
-      <nav class="mt-2">
-        <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
-          <li class="nav-item"><a href="#wl-app-root" class="nav-link active" id="nav-apps">
-            <i class="nav-icon fas fa-th"></i><p>本机软件</p></a></li>
-          <li class="nav-item"><a href="#plugins" class="nav-link" id="nav-plugins">
-            <i class="nav-icon fas fa-puzzle-piece"></i><p>插件应用</p></a></li>
-          <li class="nav-item"><a href="/apps/app-manager/" class="nav-link">
-            <i class="nav-icon fas fa-database"></i><p>应用管家 <span class="right badge badge-info">新</span></p></a></li>
-          <li class="nav-item"><a href="/apps/toolbox-logaudit/" class="nav-link">
-            <i class="nav-icon fas fa-chart-line"></i><p>日志分析台</p></a></li>
-          <li class="nav-item"><a href="/apps/toolbox-notes/" class="nav-link">
-            <i class="nav-icon fas fa-code"></i><p>轻代码编辑器 <span class="right badge badge-info">新</span></p></a></li>
-          <li class="nav-item"><a href="javascript:void(0)" id="nav-admin" class="nav-link">
-            <i class="nav-icon fas fa-cogs"></i><p>扫描与插件管理</p></a></li>
-        </ul>
-        <ul id="side-plugins" class="nav nav-pills nav-sidebar flex-column" role="menu"></ul>
+      <button class="icon-btn sidebar-close" id="btn-sidebar-close" type="button" title="收起菜单">✕</button>
+    </div>
+    <div class="nav-wrap">
+      <div class="nav-group">工作台</div>
+      <nav class="nav" id="main-nav">
+        <button type="button" class="nav-item active" id="nav-apps" data-view="library">
+          <span class="nav-ico">▦</span><span class="nav-label">软件库</span><span class="nav-badge" id="nav-app-count">0</span>
+        </button>
+        <button type="button" class="nav-item" id="nav-dir" data-view="dir">
+          <span class="nav-ico">📁</span><span class="nav-label">按目录分类</span>
+        </button>
+        <button type="button" class="nav-item" id="nav-tags" data-view="tags">
+          <span class="nav-ico">🏷️</span><span class="nav-label">按作用标签</span>
+        </button>
+        <button type="button" class="nav-item" id="nav-explorer" data-view="explorer">
+          <span class="nav-ico">🗂️</span><span class="nav-label">四窗格浏览</span>
+        </button>
+        <button type="button" class="nav-item" id="nav-plugins" data-view="plugins">
+          <span class="nav-ico">🧩</span><span class="nav-label">插件应用</span>
+          <span class="nav-badge soft" id="nav-plugin-count">0</span>
+        </button>
       </nav>
+      <div class="nav-divider"></div>
+      <div class="nav-group">快捷入口</div>
+      <nav class="nav">
+        <a class="nav-item" href="/apps/app-manager/"><span class="nav-ico">🗄️</span><span class="nav-label">应用管家</span><span class="nav-badge soft">新</span></a>
+        <a class="nav-item" href="/apps/toolbox-logaudit/"><span class="nav-ico">📈</span><span class="nav-label">日志分析台</span></a>
+        <a class="nav-item" href="/apps/toolbox-notes/"><span class="nav-ico">📝</span><span class="nav-label">轻代码编辑器</span></a>
+        <button type="button" class="nav-item" id="nav-admin"><span class="nav-ico">⚙️</span><span class="nav-label">扫描与插件管理</span></button>
+      </nav>
+      <div class="nav-divider"></div>
+      <div class="nav-group">目录根</div>
+      <div class="side-dirs" id="side-dirs"></div>
+      <div class="nav-divider"></div>
+      <div class="nav-group">插件分类</div>
+      <nav class="nav" id="side-plugins"></nav>
+    </div>
+    <div class="side-foot">
+      <div class="status-card online">
+        <div class="status-card-top"><span class="pulse-dot"></span><strong>局域网服务在线</strong><span class="latency" id="side-sync">--:--</span></div>
+        <div class="status-card-meta"><span id="side-count">0 个软件</span><span id="side-tag-count">0 个标签</span></div>
+      </div>
+      <div class="side-ver">v6 · 目录 × 标签 · 深浅模式</div>
     </div>
   </aside>
 
-  <!-- Content Wrapper. Contains page content -->
-  <div class="content-wrapper">
-    <!-- Content Header (Page header) -->
-  <div class="content-header">
-    <div class="container-fluid">
-      <div class="row mb-2">
-        <div class="col-sm-8">
-          <h1 class="m-0">软件召唤阵 <small class="text-muted">WebLauncher · 局域网启动中心</small></h1>
+  <!-- 主区域 -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="btn-menu" type="button" title="展开菜单">☰</button>
+      <div class="top-title">
+        <div class="breadcrumb"><span>WebLauncher</span><span>/</span><strong id="top-title">软件召唤阵</strong></div>
+        <p id="top-sub">按目录与用途标签，一秒找到要打开的软件</p>
+      </div>
+      <div class="top-actions">
+        <div class="search-field">
+          <span class="search-ico">⌕</span>
+          <input id="search" type="search" placeholder="搜索软件名称…" autocomplete="off" aria-label="搜索本机软件">
+          <kbd>/</kbd>
         </div>
-        <div class="col-sm-4 text-sm-right mt-2 mt-sm-0">
-          <div class="wl-header-tools">
-            <button id="btn-live" class="rt-toggle active" type="button" title="实时刷新已开启（点击暂停）">
-              <span class="rt-dot"></span><span id="rt-text">实时</span></button>
-            <button id="btn-manual-refresh" class="btn ghost" type="button" title="立即刷新">🔄</button>
-            <div class="wl-view-switch" role="group" aria-label="视图切换">
-              <button id="btn-view-explorer" class="btn" type="button" title="按目录多窗格浏览">📂 目录浏览</button>
-              <button id="btn-view-cards" class="btn" type="button" title="全部应用卡片网格">▦ 卡片视图</button>
+        <button class="icon-btn theme-btn" id="btn-theme" type="button" title="切换日间 / 夜间模式">☀</button>
+        <button class="rt-toggle active" id="btn-live" type="button" title="实时刷新已开启（点击暂停）">
+          <span class="rt-dot"></span><span id="rt-text">实时</span>
+        </button>
+        <button class="icon-btn" id="btn-manual-refresh" type="button" title="立即刷新">⟳</button>
+        <button class="icon-btn" id="btn-admin" type="button" title="管理">⚙</button>
+        <button class="icon-btn" id="btn-logout" type="button" title="退出登录">⏻</button>
+      </div>
+    </header>
+
+    <div class="content" id="wl-app-root">
+      <div class="container-fluid">
+        <!-- Hero -->
+        <section class="hero">
+          <div class="hero-copy">
+            <div class="hero-eyebrow"><span class="live-dot"></span> LAN LAUNCH CENTER · WEBLAUNCHER</div>
+            <h1>软件召唤阵<small>单端口直达 · 目录 × 标签双维度软件启动中心</small></h1>
+            <p>同一个软件，既能按所在目录找，也能按用途标签找；点开即用，不折腾。</p>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat"><strong id="hero-apps">0</strong><span>收录软件</span></div>
+            <div class="hero-stat"><strong id="hero-dirs">0</strong><span>目录根</span></div>
+            <div class="hero-stat"><strong id="hero-tags">0</strong><span>用途标签</span></div>
+            <div class="hero-stat"><strong id="hero-plugins">0</strong><span>插件应用</span></div>
+          </div>
+          <div class="hero-tools">
+            <div class="view-switch" role="group" aria-label="视图切换">
+              <button id="btn-view-cards" class="btn active" type="button" title="双维度软件库">▦ 软件库</button>
+              <button id="btn-view-explorer" class="btn" type="button" title="四窗格目录浏览">🗂️ 目录浏览</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- KPI -->
+        <section class="kpis">
+          <div class="kpi"><div class="kpi-top"><span class="kpi-ico">📦</span><span class="kpi-label">收录软件</span></div>
+            <div class="kpi-num" id="kpi-apps">0</div><div class="kpi-sub" id="kpi-apps-sub">来自全部扫描目录</div><div class="kpi-bar"></div></div>
+          <div class="kpi"><div class="kpi-top"><span class="kpi-ico">📁</span><span class="kpi-label">目录分组</span></div>
+            <div class="kpi-num" id="kpi-dirs">0</div><div class="kpi-sub" id="kpi-dirs-sub">按真实目录层级聚合</div><div class="kpi-bar" style="background:linear-gradient(90deg,#22d3ee,#3b82f6)"></div></div>
+          <div class="kpi"><div class="kpi-top"><span class="kpi-ico">🏷️</span><span class="kpi-label">功能标签</span></div>
+            <div class="kpi-num" id="kpi-tags">0</div><div class="kpi-sub">一个软件可拥有多个标签</div><div class="kpi-bar" style="background:linear-gradient(90deg,#a78bfa,#f472b6)"></div></div>
+          <div class="kpi"><div class="kpi-top"><span class="kpi-ico">⭐</span><span class="kpi-label">收藏 / 失效</span></div>
+            <div class="kpi-num" id="kpi-fav">0</div><div class="kpi-sub" id="kpi-stale">0 个路径失效</div><div class="kpi-bar" style="background:linear-gradient(90deg,#fbbf24,#f43f5e)"></div></div>
+        </section>
+
+        <div id="drive-banner" class="banner hidden"></div>
+
+        <!-- 插件中心（保留全部原 DOM ID） -->
+        <section id="plugin-section" class="plugin-section hidden">
+          <div class="plugin-head">
+            <h2 class="section-title">🧩 插件应用 <span id="plugin-count" class="count"></span></h2>
+            <div class="plugin-tools">
+              <input id="plugin-search" class="plugin-search" type="search" placeholder="搜索插件…" autocomplete="off" aria-label="搜索插件">
+              <button id="plugin-back" class="btn ghost hidden" type="button">← 返回分类</button>
+            </div>
+          </div>
+          <div id="plugin-crumb" class="plugin-crumb hidden"></div>
+          <nav id="plugin-cat-bar" class="cat-bar plugin-cat-bar hidden"></nav>
+          <div id="plugin-grid" class="plugin-cats"></div>
+        </section>
+
+        <!-- 四窗格目录浏览（保留全部原 DOM ID） -->
+        <section id="explorer" class="explorer hidden">
+          <div class="exp-bar">
+            <button id="exp-up" class="btn ghost exp-nav" type="button" title="上一级 (Backspace)">⬆</button>
+            <button id="exp-home" class="btn ghost exp-nav" type="button" title="回到扫描根">🏠</button>
+            <nav id="exp-crumb" class="exp-crumb" aria-label="当前目录路径"></nav>
+            <div class="exp-bar-right">
+              <span id="exp-stat" class="exp-stat"></span>
+              <span id="exp-sync" class="exp-sync"></span>
+              <button id="exp-toggle-tree" class="btn ghost exp-nav" type="button" title="显示/隐藏目录树">🌲</button>
+            </div>
+          </div>
+          <div class="exp-panes" id="exp-panes">
+            <aside class="exp-pane exp-tree" id="exp-tree-pane">
+              <div class="exp-pane-head"><span>🗂️ 目录树</span><small>扫描根</small></div>
+              <div class="exp-pane-body" id="exp-tree"></div>
+            </aside>
+            <section class="exp-pane exp-dirs">
+              <div class="exp-pane-head"><span>📁 子文件夹</span><small id="exp-dir-count">0</small></div>
+              <div class="exp-pane-body" id="exp-dirs"></div>
+            </section>
+            <section class="exp-pane exp-apps">
+              <div class="exp-pane-head"><span>🚀 应用 / EXE</span><small id="exp-app-count">0</small></div>
+              <div class="exp-pane-body" id="exp-apps"></div>
+            </section>
+            <aside class="exp-pane exp-detail">
+              <div class="exp-pane-head"><span>ℹ️ 详情</span><small>快捷操作</small></div>
+              <div class="exp-pane-body" id="exp-detail"></div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 软件库：目录 × 标签双维度 -->
+        <div id="card-view">
+          <div class="taxonomy">
+            <aside class="tax-side">
+              <div class="tax-panel">
+                <div class="tax-head">
+                  <h3>📁 目录维度</h3>
+                  <button type="button" class="tax-link" id="dir-reset">全部</button>
+                </div>
+                <div class="dir-tree" id="dir-tree"></div>
+              </div>
+            </aside>
+            <div class="tax-main">
+              <div class="tax-panel">
+                <div class="tax-head">
+                  <h3>🏷️ 软件作用标签</h3>
+                  <span class="tax-sub">可多选 · 同时叠加目录筛选</span>
+                </div>
+                <div class="tag-bar" id="tag-bar"></div>
+                <div class="filter-note" id="filter-note"></div>
+              </div>
+              <div class="result-head">
+                <h2 id="app-title" class="section-title">📦 本机软件 <span id="count" class="count"></span></h2>
+                <div class="result-tools">
+                  <button type="button" class="btn" id="btn-fav-filter">⭐ 只看收藏</button>
+                  <button type="button" class="btn" id="btn-clear-filters">清除筛选</button>
+                </div>
+              </div>
+              <nav id="cat-bar" class="cat-bar"></nav>
+              <section id="grid" class="grid"></section>
+              <p id="empty" class="empty hidden">没有匹配的应用 —— 试试清除筛选或「管理 → 重新扫描」</p>
             </div>
           </div>
         </div>
       </div>
     </div>
   </div>
-  <!-- /.content-header -->
-
-  <!-- Main content -->
-  <section class="content" id="wl-app-root">
-    <div class="container-fluid">
-      <div id="drive-banner" class="banner hidden"></div>
-      <section id="plugin-section" class="plugin-section hidden">
-        <div class="plugin-head">
-          <h2 class="section-title">🧩 插件应用 <span id="plugin-count" class="count"></span></h2>
-          <div class="plugin-tools">
-            <input id="plugin-search" class="plugin-search" type="search"
-                   placeholder="搜索插件…" autocomplete="off" aria-label="搜索插件">
-            <button id="plugin-back" class="btn ghost hidden" type="button">← 返回分类</button>
-          </div>
-        </div>
-        <div id="plugin-crumb" class="plugin-crumb hidden"></div>
-        <nav id="plugin-cat-bar" class="cat-bar plugin-cat-bar hidden"></nav>
-        <div id="plugin-grid" class="plugin-cats"></div>
-      </section>
-      <section id="explorer" class="explorer hidden">
-        <div class="exp-bar">
-          <button id="exp-up" class="btn ghost exp-nav" type="button" title="上一级 (Backspace)">⬆</button>
-          <button id="exp-home" class="btn ghost exp-nav" type="button" title="回到扫描根">🏠</button>
-          <nav id="exp-crumb" class="exp-crumb" aria-label="当前目录路径"></nav>
-          <div class="exp-bar-right">
-            <span id="exp-stat" class="exp-stat"></span>
-            <span id="exp-sync" class="exp-sync"></span>
-            <button id="exp-toggle-tree" class="btn ghost exp-nav" type="button" title="显示/隐藏目录树">🌲</button>
-          </div>
-        </div>
-        <div class="exp-panes" id="exp-panes">
-          <aside class="exp-pane exp-tree" id="exp-tree-pane">
-            <div class="exp-pane-head"><span>🗂️ 目录树</span><small>扫描根</small></div>
-            <div class="exp-pane-body" id="exp-tree"></div>
-          </aside>
-          <section class="exp-pane exp-dirs">
-            <div class="exp-pane-head"><span>📁 子文件夹</span><small id="exp-dir-count">0</small></div>
-            <div class="exp-pane-body" id="exp-dirs"></div>
-          </section>
-          <section class="exp-pane exp-apps">
-            <div class="exp-pane-head"><span>🚀 应用 / EXE</span><small id="exp-app-count">0</small></div>
-            <div class="exp-pane-body" id="exp-apps"></div>
-          </section>
-          <aside class="exp-pane exp-detail">
-            <div class="exp-pane-head"><span>ℹ️ 详情</span><small>快捷操作</small></div>
-            <div class="exp-pane-body" id="exp-detail"></div>
-          </aside>
-        </div>
-      </section>
-      <div id="card-view">
-        <h2 id="app-title" class="section-title">📦 本机软件 <span id="count" class="count"></span></h2>
-        <nav id="cat-bar" class="cat-bar"></nav>
-        <section id="grid" class="grid"></section>
-        <p id="empty" class="empty hidden">没有匹配的应用 —— 试试「管理 → 重新扫描」</p>
-      </div>
-    </div>
-  </section>
-  <!-- /.content -->
-  </div>
-  <!-- /.content-wrapper -->
-
-  <!-- Control Sidebar -->
-  <aside class="control-sidebar control-sidebar-dark">
-    <div class="p-3">
-      <h5>快捷入口</h5>
-      <p><a href="/apps/app-manager/" class="text-white">应用管家 · SQLite CRUD</a></p>
-      <p><a href="/apps/toolbox-logaudit/" class="text-white">日志分析台 · 安全审计</a></p>
-    </div>
-  </aside>
-  <!-- /.control-sidebar -->
-
-  <!-- Main Footer -->
-  <footer class="main-footer">
-    <div class="float-right d-none d-sm-inline">基于 AdminLTE 3.2.0 官方模板</div>
-    <strong>WebLauncher · 局域网软件启动中心</strong>
-  </footer>
 </div>
-<!-- ./wrapper -->
 
-
-<!-- WebLauncher 管理抽屉 / 编辑浮层 / 提示条（DOM 契约与 app.js 一致） -->
+<!-- 管理抽屉 -->
 <aside id="drawer" class="drawer hidden">
-  <div class="drawer-head"><h2>⚙️ 管理</h2><button id="btn-close-drawer" class="btn ghost">✕</button></div>
+  <div class="drawer-head"><h2>⚙️ 管理</h2><button id="btn-close-drawer" class="btn ghost" type="button">✕</button></div>
   <div class="drawer-body">
     <h3>扫描目录（按盘符稳健扫描，浅层识别主程序）</h3>
     <ul id="roots-list" class="roots-list"></ul>
     <div class="row">
       <input id="new-root" class="input" placeholder="添加目录，如 E:\Tools">
-      <button id="btn-add-root" class="btn primary">添加</button>
+      <button id="btn-add-root" class="btn primary" type="button">添加</button>
     </div>
     <div id="new-drives" class="new-drives"></div>
-    <button id="btn-rescan" class="btn primary wide">🔄 重新扫描（手动触发，保留收藏）</button>
+    <button id="btn-rescan" class="btn primary wide" type="button">🔄 重新扫描（手动触发，保留收藏与标签）</button>
 
     <h3>导入应用（EXE / 快捷方式 / 批量）</h3>
     <p class="hint">单条：粘贴 EXE 或 .lnk / .url 快捷方式的绝对路径。批量：每行一个路径或目录；勾选递归可收录子目录内可启动文件（单目录最多 200 条）。</p>
     <div class="row">
       <input id="import-exe" class="input" placeholder="D:\Tools\App\App.exe 或 .lnk">
-      <button id="btn-import-one" class="btn primary">导入</button>
+      <button id="btn-import-one" class="btn primary" type="button">导入</button>
     </div>
     <textarea id="import-lines" class="input" rows="5"
       placeholder="每行一个路径（# 开头为注释）&#10;D:\Tools\A\A.exe&#10;D:\Games\B"></textarea>
     <label class="hint"><input id="import-recursive" type="checkbox"> 目录行递归查找 exe / 快捷方式</label>
-    <button id="btn-import-batch" class="btn primary wide">📥 批量导入</button>
+    <button id="btn-import-batch" class="btn primary wide" type="button">📥 批量导入</button>
 
     <h3>插件</h3>
     <ul id="plugin-list" class="roots-list"></ul>
-    <button id="btn-reload-plugins" class="btn ghost wide">♻️ 重新加载插件</button>
+    <button id="btn-reload-plugins" class="btn ghost wide" type="button">♻️ 重新加载插件</button>
 
     <h3>修改密码</h3>
     <input id="old-pwd" class="input" type="password" placeholder="旧密码">
     <input id="new-pwd" class="input" type="password" placeholder="新密码（≥6 位）">
-    <button id="btn-change-pwd" class="btn primary wide">保存新密码</button>
+    <button id="btn-change-pwd" class="btn primary wide" type="button">保存新密码</button>
 
     <h3>应用条目</h3>
     <p class="hint">编辑名称 / 分类，保存后生效（自定义条目不会被扫描覆盖）。</p>
     <ul id="edit-list" class="edit-list"></ul>
-    <button id="btn-save-apps" class="btn primary wide">💾 保存条目修改</button>
+    <button id="btn-save-apps" class="btn primary wide" type="button">💾 保存条目修改</button>
   </div>
 </aside>
 
+<!-- 编辑浮层 -->
 <div id="wl-modal" class="wl-modal hidden">
   <div class="wl-modal-card">
     <div class="wl-modal-head">
       <h3 id="wl-modal-title">编辑应用</h3>
-      <button id="wl-modal-close" class="btn ghost" title="关闭">✕</button>
+      <button id="wl-modal-close" class="btn ghost" type="button" title="关闭">✕</button>
     </div>
     <p id="wl-modal-sub" class="hint"></p>
     <label class="hint">名称</label>
     <input id="wl-edit-name" class="input" placeholder="显示名称">
-    <label class="hint">分类</label>
+    <label class="hint">规则分类</label>
     <select id="wl-edit-cat" class="input"></select>
+    <label class="hint">用途标签（可多选，一个软件可有多个；清空则回到自动推断）</label>
+    <div id="wl-edit-tags" class="tag-editor"></div>
     <label class="hint"><input id="wl-edit-enabled" type="checkbox"> 在首页显示（取消勾选＝停用）</label>
     <label class="hint"><input id="wl-edit-pinned" type="checkbox"> 置顶</label>
     <label class="hint"><input id="wl-edit-favorite" type="checkbox"> ⭐ 收藏</label>
     <p class="hint">⚠️「从列表移除」只改 config.json，不会删除磁盘上的任何文件。</p>
     <div class="row">
-      <button id="wl-edit-save" class="btn primary">保存</button>
-      <button id="wl-edit-del" class="btn danger">从列表移除</button>
+      <button id="wl-edit-save" class="btn primary" type="button">保存</button>
+      <button id="wl-edit-del" class="btn danger" type="button">从列表移除</button>
     </div>
   </div>
 </div>
 <div id="toast" class="toast hidden"></div>
 
-<!-- REQUIRED SCRIPTS -->
-
-<!-- jQuery -->
-<script src="/static/adminlte/js/jquery.min.js"></script>
-<!-- Bootstrap 4 -->
-<script src="/static/adminlte/js/bootstrap.bundle.min.js"></script>
-<!-- AdminLTE App -->
-<script src="/static/adminlte/js/adminlte.min.js"></script>
-<!-- WebLauncher 插件分类配置（先于业务逻辑加载） -->
 <script src="/static/plugin-categories.js?v=2"></script>
-<!-- WebLauncher 业务逻辑 -->
-<script src="/static/app.js?v=11"></script>
-<script src="/static/explorer.js?v=4"></script>
+<script src="/static/app.js?v=12"></script>
+<script src="/static/explorer.js?v=5"></script>
+<script src="/static/wl-shell.js?v=1"></script>
 </body>
 </html>

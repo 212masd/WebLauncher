@@ -1,12 +1,16 @@
-/* WebLauncher · 前端逻辑 */
+/* WebLauncher · 前端逻辑（v6：目录 × 标签双维度分类） */
 const $ = s => document.querySelector(s);
 const el = (t, cls, html) => { const n = document.createElement(t); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const state = { apps: [], cats: [], emoji: {}, gradient: {}, cat: "全部", q: "",
+const state = {
+  apps: [], cats: [], emoji: {}, gradient: {}, cat: "全部", q: "",
   plugins: [], pluginCat: null, pluginQ: "", scanRoots: [],
-  favOnly: false, autoRefresh: true, rtEvent: null, lastSync: "" };
+  favOnly: false, autoRefresh: true, rtEvent: null, lastSync: "",
+  taxonomy: { dirs: [], roots: [], tree: [], tags: [], tag_defs: [] },
+  dirPath: "", selectedTags: [], tagEditor: [], dirOpen: new Set(),
+};
 window.WLState = state;   // 供 explorer.js 共享同一份应用状态
 try { state.autoRefresh = localStorage.getItem("wl_auto_refresh") !== "0"; } catch (e) { /* ignore */ }
 
@@ -26,8 +30,7 @@ function toast(msg, ms = 2600) {
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.add("hidden"), ms);
 }
 
-/* ---------- 搜索匹配（与后端 weblauncher/match.py 完全同规则） ----------
-   规则：只按名称匹配；忽略首尾空格；忽略大小写；空查询=全部命中。*/
+/* ---------- 搜索匹配（与后端 weblauncher/match.py 完全同规则） ---------- */
 function normalizeQ(q) { return String(q == null ? "" : q).trim().toLowerCase(); }
 function matchApp(a, q) {
   const nq = normalizeQ(q);
@@ -35,59 +38,221 @@ function matchApp(a, q) {
   return String((a && a.name) || "").toLowerCase().indexOf(nq) >= 0;
 }
 
-/* ---------- 渲染 ---------- */
+/* ---------- 双维度筛选 ---------- */
 function filtered() {
   const q = normalizeQ(state.q);
+  const dir = state.dirPath.toLowerCase();
+  const tags = state.selectedTags;
   return state.apps.filter(a => a.enabled !== false)
     .filter(a => state.cat === "全部" || a.category === state.cat)
     .filter(a => !state.favOnly || !!a.favorite)
+    .filter(a => !dir || String(a.dir || "").toLowerCase().startsWith(dir) ||
+                 String(a.dir_group || "").toLowerCase() === dir)
+    .filter(a => !tags.length || (a.tags || []).some(t => tags.indexOf(t) >= 0))
     .filter(a => matchApp(a, q))
-    .sort((a, b) => (!!b.favorite - !!a.favorite) || (!!b.pinned - !!a.pinned));
+    .sort((a, b) => (!!b.favorite - !!a.favorite) || (!!b.pinned - !!a.pinned) ||
+                    String(a.name).localeCompare(String(b.name), "zh-CN"));
 }
 
+/* ---------- 目录维度（可展开树） ---------- */
+function renderDirTree() {
+  const box = $("#dir-tree");
+  if (!box) return;
+  const tree = state.taxonomy.tree || [];
+  const active = state.dirPath.toLowerCase();
+  if (!tree.length) { box.innerHTML = '<div class="exp-empty">暂无扫描结果</div>'; return; }
+  function drawChildren(node, depth) {
+    if (depth > 3) return "";
+    return (node.children || []).map(ch => `
+      <button type="button" class="dt-child${active === ch.path.toLowerCase() ? " active" : ""}"
+              data-dir="${esc(ch.path)}" title="${esc(ch.path)}">
+        <span class="dt-ico">📁</span><span class="dt-name">${esc(ch.label)}</span><span class="dt-count">${ch.count}</span>
+      </button>` + (ch.children && ch.children.length ? drawChildren(ch, depth + 1) : "")).join("");
+  }
+  box.innerHTML = tree.map(root => {
+    const k = root.path.toLowerCase();
+    const open = state.dirOpen.has(k) || active.startsWith(k);
+    return `<div class="dt-root">
+      <button type="button" class="dt-row root-row${active === k ? " active" : ""}" data-dir="${esc(root.path)}" title="${esc(root.path)}">
+        <span class="dt-caret" data-toggle="${esc(k)}">${open ? "▾" : "▸"}</span>
+        <span class="dt-ico">💽</span><span class="dt-name">${esc(root.label)}</span><span class="dt-count">${root.count}</span>
+      </button>
+      ${open ? '<div class="dt-children">' + drawChildren(root, 1) + "</div>" : ""}
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-dir]").forEach(b => {
+    b.onclick = e => {
+      if (e.target.closest("[data-toggle]")) return;
+      state.dirPath = state.dirPath.toLowerCase() === b.dataset.dir.toLowerCase() ? "" : b.dataset.dir;
+      render();
+    };
+  });
+  box.querySelectorAll("[data-toggle]").forEach(b => {
+    b.onclick = e => {
+      e.stopPropagation();
+      const k = b.dataset.toggle;
+      if (state.dirOpen.has(k)) state.dirOpen.delete(k); else state.dirOpen.add(k);
+      renderDirTree();
+    };
+  });
+  const side = $("#side-dirs");
+  if (side) {
+    side.innerHTML = (state.taxonomy.roots || []).map(r => `
+      <button type="button" class="side-dir${active === r.path.toLowerCase() ? " active" : ""}"
+              data-dir="${esc(r.path)}" title="${esc(r.path)}">
+        <span>💽</span><span class="sd-name">${esc(r.label)}</span><span class="sd-count">${r.count}</span>
+      </button>`).join("");
+    side.querySelectorAll("[data-dir]").forEach(b => {
+      b.onclick = () => {
+        state.dirPath = state.dirPath.toLowerCase() === b.dataset.dir.toLowerCase() ? "" : b.dataset.dir;
+        render();
+        if (window.WLShell && window.WLShell.view !== "library" && window.WLShell.view !== "dir") window.WLShell.setView("library");
+      };
+    });
+  }
+}
+
+/* ---------- 标签维度（多选 OR） ---------- */
+function renderTagBar() {
+  const box = $("#tag-bar");
+  if (!box) return;
+  const tags = state.taxonomy.tags || [];
+  const meta = {};
+  (state.taxonomy.tag_defs || []).forEach(d => { meta[d.name] = d; });
+  box.innerHTML = tags.map(t => {
+    const active = state.selectedTags.indexOf(t.name) >= 0;
+    const ico = t.emoji || (meta[t.name] && meta[t.name].emoji) || "🏷️";
+    return `<button type="button" class="tag-chip${active ? " active" : ""}" data-tag="${esc(t.name)}">
+      <span class="tag-emoji">${esc(ico)}</span><span>${esc(t.name)}</span><small>${t.count}</small>
+    </button>`;
+  }).join("");
+  box.querySelectorAll("[data-tag]").forEach(b => {
+    b.onclick = () => {
+      const t = b.dataset.tag;
+      const i = state.selectedTags.indexOf(t);
+      if (i >= 0) state.selectedTags.splice(i, 1); else state.selectedTags.push(t);
+      render();
+    };
+  });
+  const note = $("#filter-note");
+  if (note) {
+    const pills = [];
+    if (state.dirPath) {
+      const node = findDirNode(state.taxonomy.tree || [], state.dirPath);
+      pills.push(`<span class="filter-pill">📁 ${esc(node ? node.label : state.dirPath)} <button type="button" data-clear="dir">✕</button></span>`);
+    }
+    state.selectedTags.forEach(t => {
+      pills.push(`<span class="filter-pill">🏷️ ${esc(t)} <button type="button" data-clear="tag" data-val="${esc(t)}">✕</button></span>`);
+    });
+    if (state.favOnly) pills.push(`<span class="filter-pill">⭐ 只看收藏 <button type="button" data-clear="fav">✕</button></span>`);
+    note.innerHTML = pills.length ? "当前筛选：" + pills.join(" ") : "提示：点击左侧目录 + 上方任意功能标签，可组合定位软件";
+    note.querySelectorAll("[data-clear]").forEach(b => {
+      b.onclick = () => {
+        const k = b.dataset.clear;
+        if (k === "dir") state.dirPath = "";
+        else if (k === "fav") state.favOnly = false;
+        else if (k === "tag") state.selectedTags = state.selectedTags.filter(x => x !== b.dataset.val);
+        render();
+      };
+    });
+  }
+}
+function findDirNode(nodes, path) {
+  const low = path.toLowerCase();
+  for (const n of nodes) {
+    if (n.path.toLowerCase() === low) return n;
+    const hit = findDirNode(n.children || [], path);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/* ---------- 统计展示 ---------- */
+function renderStats() {
+  const apps = state.apps.filter(a => a.enabled !== false);
+  const vals = {
+    "hero-apps": apps.length, "kpi-apps": apps.length,
+    "hero-dirs": (state.taxonomy.roots || []).length, "kpi-dirs": (state.taxonomy.dirs || []).length,
+    "hero-tags": (state.taxonomy.tags || []).length, "kpi-tags": (state.taxonomy.tags || []).length,
+    "hero-plugins": state.plugins.length,
+    "kpi-fav": apps.filter(a => a.favorite).length,
+    "nav-app-count": apps.length,
+    "nav-plugin-count": state.plugins.length,
+    "side-count": apps.length + " 个软件",
+    "side-tag-count": (state.taxonomy.tags || []).length + " 个标签",
+    "kpi-stale": apps.filter(a => a.stale).length + " 个路径失效",
+    "kpi-apps-sub": "来自 " + (state.taxonomy.roots || []).length + " 个扫描根",
+    "kpi-dirs-sub": "按真实目录层级聚合",
+  };
+  for (const [id, v] of Object.entries(vals)) {
+    const node = document.getElementById(id);
+    if (node) node.textContent = v;
+  }
+  const favBtn = $("#btn-fav-filter");
+  if (favBtn) favBtn.classList.toggle("active", state.favOnly);
+}
+
+/* ---------- 渲染 ---------- */
 function renderCats() {
   const bar = $("#cat-bar"); bar.innerHTML = "";
-  const favN = state.apps.filter(a => a.enabled !== false && a.favorite).length;
-  const fav = el("div", "chip fav-chip" + (state.favOnly ? " active" : ""),
-    `⭐ 收藏 <small>${favN}</small>`);
-  fav.onclick = () => { state.favOnly = !state.favOnly; render(); };
-  bar.appendChild(fav);
-  for (const c of state.cats) {
-    const n = c === "全部" ? state.apps.length : state.apps.filter(a => a.category === c).length;
-    if (c !== "全部" && n === 0) continue;
-    const chip = el("div", "chip" + (!state.favOnly && c === state.cat ? " active" : ""),
-      `${state.emoji[c] || ""} ${c}${n ? ` <small>${n}</small>` : ""}`);
-    chip.onclick = () => { state.cat = c; state.favOnly = false; render(); };
+  const label = el("span", "cat-bar-label", "规则分类");
+  bar.appendChild(label);
+  const cats = state.stdCats && state.stdCats.length ? state.stdCats : state.cats;
+  for (const c of cats) {
+    if (c === "全部") {
+      const n = state.apps.filter(a => a.enabled !== false).length;
+      const chip = el("button", "chip" + (state.cat === "全部" ? " active" : ""),
+        `全部 <small>${n}</small>`);
+      chip.type = "button";
+      chip.onclick = () => { state.cat = "全部"; render(); };
+      bar.appendChild(chip);
+      continue;
+    }
+    const n = state.apps.filter(a => a.category === c).length;
+    if (n === 0) continue;
+    const chip = el("button", "chip" + (state.cat === c ? " active" : ""),
+      `${state.emoji[c] || ""} ${esc(c)} <small>${n}</small>`);
+    chip.type = "button";
+    chip.onclick = () => { state.cat = c; render(); };
     bar.appendChild(chip);
   }
 }
 
 function render() {
+  renderDirTree();
+  renderTagBar();
   renderCats();
+  renderStats();
   const grid = $("#grid"); grid.innerHTML = "";
   const list = filtered();
   const shown = state.apps.filter(a => a.enabled !== false);
   const cnt = $("#count");
   if (cnt) {
-    cnt.textContent = normalizeQ(state.q)
-      ? `共 ${list.length} 条 / 全部 ${shown.length} 条`
-      : `共 ${shown.length} 条`;
+    const active = state.dirPath || state.selectedTags.length || state.favOnly || state.cat !== "全部" || normalizeQ(state.q);
+    cnt.textContent = active ? `共 ${list.length} 条 / 全部 ${shown.length} 条` : `共 ${shown.length} 条`;
   }
   $("#app-title").classList.toggle("searching", !!normalizeQ(state.q));
   $("#empty").classList.toggle("hidden", list.length > 0);
   for (const a of list) {
     const card = el("div", "card" + (a.stale ? " is-stale" : ""));
-    const grad = state.gradient[a.category] || state.gradient["其他"];
+    const grad = state.gradient[a.category] || state.gradient["其他"] || "linear-gradient(135deg,#6366f1,#22d3ee)";
+    const dirText = a.dir_label && a.dir_rel ? `${a.dir_label} / ${a.dir_rel}` : (a.dir_label || a.dir_group || "");
+    const tags = (a.tags || []).slice(0, 4);
     card.innerHTML = `
-      <div class="strip" style="background:${grad}"></div>
-      <div class="icon">${state.emoji[a.category] || "✨"}</div>
-      <h3 title="${a.name}">${a.name}${a.pinned ? ' <span class="pin" title="置顶">📌</span>' : ""}${a.stale ? ' <span class="stale-badge" title="原路径已失效，可重新定位">⚠️ 失效</span>' : ""}</h3>
-      <p title="${esc(a.exe || a.dir)}">${a.exe ? a.exe.split("\\").pop() : "📁 文件夹"}${a.stale ? "（原路径已失效）" : ""}</p>
+      <div class="strip" style="background:${esc(grad)}"></div>
+      <div class="icon" style="background:${esc(grad)};color:#fff;border:0">${state.emoji[a.category] || "✨"}</div>
+      <h3 title="${esc(a.name)}">${esc(a.name)}${a.pinned ? ' <span class="pin" title="置顶">📌</span>' : ""}${a.stale ? ' <span class="stale-badge" title="原路径已失效，可重新定位">⚠️ 失效</span>' : ""}</h3>
+      <p title="${esc(a.exe || a.dir)}">${a.exe ? esc(a.exe.split("\\").pop()) : "📁 文件夹"}${a.stale ? "（原路径已失效）" : ""}</p>
+      <div class="card-dir" title="${esc(a.dir || "")}">📁 ${esc(dirText)}</div>
+      <div class="card-tags">
+        ${tags.map(t => `<span class="card-tag" data-tag="${esc(t)}"># ${esc(t)}</span>`).join("")}
+        ${(a.tags || []).length > 4 ? `<span class="card-tag">+${a.tags.length - 4}</span>` : ""}
+      </div>
       <div class="actions">
         <button class="btn primary" data-act="launch">🚀 启动</button>
         <button class="btn" data-act="folder">📂 目录</button>
         <button class="btn star${a.favorite ? " on" : ""}" data-act="fav" title="${a.favorite ? "取消收藏" : "收藏这个程序"}">${a.favorite ? "★" : "☆"}</button>
-        <button class="btn" data-act="edit" title="编辑（改名称/分类/停用/移除）">✎</button>
+        <button class="btn" data-act="edit" title="编辑（改名称/分类/标签/停用/移除）">✎</button>
         ${a.stale ? '<button class="btn" data-act="relocate" title="重新定位新路径">🔗 重新定位</button>' : ""}
       </div>`;
     card.querySelector('[data-act="launch"]').onclick = e => { e.stopPropagation(); launch(a); };
@@ -96,6 +261,14 @@ function render() {
     card.querySelector('[data-act="edit"]').onclick = e => { e.stopPropagation(); openEdit(a); };
     const relBtn = card.querySelector('[data-act="relocate"]');
     if (relBtn) relBtn.onclick = e => { e.stopPropagation(); relocateFlow(a); };
+    card.querySelectorAll("[data-tag]").forEach(t => {
+      t.onclick = e => {
+        e.stopPropagation();
+        const name = t.dataset.tag;
+        if (state.selectedTags.indexOf(name) < 0) state.selectedTags.push(name);
+        render();
+      };
+    });
     card.onclick = () => launch(a);
     card.oncontextmenu = e => { e.preventDefault(); openEdit(a); };
     grid.appendChild(card);
@@ -106,6 +279,28 @@ function render() {
 /* ---------- C：单条编辑浮层（PATCH / DELETE /api/apps/{id}） ---------- */
 let editingApp = null;
 
+function allTagOptions() {
+  const names = new Set();
+  (state.taxonomy.tag_defs || []).forEach(d => names.add(d.name));
+  (state.taxonomy.tags || []).forEach(t => names.add(t.name));
+  (state.apps || []).forEach(a => (a.tags || []).forEach(t => names.add(t)));
+  return Array.from(names);
+}
+function renderTagEditor() {
+  const box = $("#wl-edit-tags");
+  if (!box) return;
+  box.innerHTML = allTagOptions().sort((a, b) => a.localeCompare(b, "zh-CN")).map(t =>
+    `<button type="button" class="tag-opt${state.tagEditor.indexOf(t) >= 0 ? " active" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`
+  ).join("");
+  box.querySelectorAll("[data-tag]").forEach(b => {
+    b.onclick = () => {
+      const t = b.dataset.tag;
+      const i = state.tagEditor.indexOf(t);
+      if (i >= 0) state.tagEditor.splice(i, 1); else state.tagEditor.push(t);
+      b.classList.toggle("active");
+    };
+  });
+}
 function openEdit(a) {
   editingApp = a;
   $("#wl-modal-title").textContent = "编辑应用";
@@ -117,6 +312,8 @@ function openEdit(a) {
     if (c === a.category) o.selected = true;
     sel.appendChild(o);
   });
+  state.tagEditor = (a.tags || []).slice();
+  renderTagEditor();
   $("#wl-edit-enabled").checked = a.enabled !== false;
   $("#wl-edit-pinned").checked = !!a.pinned;
   if ($("#wl-edit-favorite")) $("#wl-edit-favorite").checked = !!a.favorite;
@@ -131,6 +328,7 @@ async function saveEdit() {
   const body = {
     name: $("#wl-edit-name").value.trim(),
     category: $("#wl-edit-cat").value,
+    tags: state.tagEditor.slice(),
     enabled: $("#wl-edit-enabled").checked,
     pinned: $("#wl-edit-pinned").checked,
     favorite: $("#wl-edit-favorite") ? $("#wl-edit-favorite").checked : !!editingApp.favorite,
@@ -194,9 +392,8 @@ window.relocateFlow = relocateFlow;
 async function launch(a) {
   try { const r = await api("/api/launch", { app_id: a.id }); toast(r.message || "已启动"); }
   catch (e) {
-    if (String(e.message).indexOf("重新定位") >= 0) {
-      await relocateFlow(a, true);
-    } else toast("❌ " + e.message);
+    if (String(e.message).indexOf("重新定位") >= 0) await relocateFlow(a, true);
+    else toast("❌ " + e.message);
   }
 }
 async function openFolder(a) {
@@ -218,11 +415,16 @@ window.toast = toast;
 /* ---------- 数据加载 ---------- */
 async function load(opts) {
   const quiet = !!(opts && opts.quiet);
-  const data = await api("/api/apps");
+  const [data, tax] = await Promise.all([api("/api/apps"), api("/api/taxonomy")]);
   state.apps = data.apps;
   state.scanRoots = data.scan_roots || [];
+  state.taxonomy = tax || state.taxonomy;
+  // 清理已不存在的目录/标签筛选
+  if (state.dirPath && !findDirNode(state.taxonomy.tree || [], state.dirPath)) state.dirPath = "";
+  const availTags = new Set((state.taxonomy.tags || []).map(t => t.name));
+  state.selectedTags = state.selectedTags.filter(t => availTags.has(t));
   if (window.WLExplorer) window.WLExplorer.invalidate();
-  // 分类芯片 = 规则 JSON 里的分类表 ∪ 条目里实际用到的分类（按安装目录分类后可能出现新标签）
+  state.stdCats = (data.categories || []).slice();
   state.cats = (data.categories || []).slice();
   (data.apps || []).forEach(a => {
     if (a.category && state.cats.indexOf(a.category) < 0) state.cats.push(a.category);
@@ -260,6 +462,8 @@ function updateRtBadge(text) {
   }
   const t = $("#rt-text");
   if (t) t.textContent = state.autoRefresh ? (state.lastSync || "实时") : "已暂停";
+  const side = $("#side-sync");
+  if (side) side.textContent = state.autoRefresh ? (state.lastSync || nowClock()) : "已暂停";
   if (window.WLExplorer && window.WLExplorer.setSync) {
     window.WLExplorer.setSync(state.autoRefresh ? (state.lastSync || nowClock()) : "已暂停");
   }
@@ -527,8 +731,9 @@ function renderPluginCategory() {
   bar.innerHTML = "";
   for (const cid of pluginCats()) {
     const cm = pluginCatMeta(cid);
-    const chip = el("div", "chip" + (cid === id ? " active" : ""),
+    const chip = el("button", "chip" + (cid === id ? " active" : ""),
       `${esc(cm.icon)} ${esc(cm.name)} <small>${pluginCount(cid)}</small>`);
+    chip.type = "button";
     chip.onclick = () => gotoPluginCat(cid);
     bar.appendChild(chip);
   }
@@ -572,23 +777,24 @@ function renderPluginSidebar() {
   const cats = pluginCats();
   const overviewActive = String(location.hash || "").startsWith("#plugins") &&
     !state.pluginCat && !state.pluginQ.trim();
-  side.innerHTML = '<li class="nav-header">插件分类</li>' +
-    `<li class="nav-item"><a href="#plugins" class="nav-link${overviewActive ? " active" : ""}">
-       <i class="nav-icon fas fa-th-large"></i><p>全部插件 <span class="right badge badge-secondary">${state.plugins.length}</span></p></a></li>` +
+  side.innerHTML = '<div class="nav-group">插件分类</div>' +
+    `<button type="button" class="nav-item${overviewActive ? " active" : ""}" data-pcat="">
+       <span class="nav-ico">🧩</span><span class="nav-label">全部插件</span><span class="nav-badge soft">${state.plugins.length}</span></button>` +
     cats.map(id => {
       const m = pluginCatMeta(id);
       const active = state.pluginCat === id && !state.pluginQ.trim();
-      return `<li class="nav-item"><a href="#plugins/${id}" class="nav-link${active ? " active" : ""}">
-        <i class="nav-icon">${esc(m.icon)}</i><p>${esc(m.name)} <span class="right badge badge-secondary">${pluginCount(id)}</span></p></a></li>`;
+      return `<button type="button" class="nav-item${active ? " active" : ""}" data-pcat="${esc(id)}">
+        <span class="nav-ico">${esc(m.icon)}</span><span class="nav-label">${esc(m.name)}</span><span class="nav-badge soft">${pluginCount(id)}</span></button>`;
     }).join("");
-  side.querySelectorAll('a[href^="#plugins"]').forEach(a => {
-    a.addEventListener("click", () => {
+  side.querySelectorAll("[data-pcat]").forEach(b => {
+    b.addEventListener("click", () => {
       state.pluginQ = "";
       const input = $("#plugin-search");
       if (input) input.value = "";
-      setTimeout(() => {
-        if (String(location.hash || "").startsWith("#plugins")) applyPluginRoute();
-      }, 0);
+      if (window.WLShell) window.WLShell.setView("plugins");
+      if (b.dataset.pcat) location.hash = "#plugins/" + b.dataset.pcat;
+      else location.hash = "#plugins";
+      setTimeout(() => applyPluginRoute(), 0);
     });
   });
   syncNavActive();
@@ -608,6 +814,7 @@ async function loadPlugins() {
     state.pluginCat = (hashCat && PC.cats && PC.cats[hashCat]) ? hashCat : null;
     renderPluginHub();
     renderPluginSidebar();
+    renderStats();
     if (state.pluginCat) {
       setTimeout(() => sec.scrollIntoView({ block: "start" }), 0);
     }
@@ -620,10 +827,7 @@ async function loadPlugins() {
 /* ---------- 事件绑定 ---------- */
 const searchEl = $("#search");
 let imeComposing = false;
-
 function applyQuery(v) { state.q = v; render(); }
-
-// 中文输入法：组合过程中不触发过滤，compositionend 后才生效
 searchEl.addEventListener("compositionstart", () => { imeComposing = true; });
 searchEl.addEventListener("compositionend", e => { imeComposing = false; applyQuery(e.target.value); });
 searchEl.addEventListener("input", e => {
@@ -638,7 +842,6 @@ searchEl.addEventListener("keydown", e => {
     searchEl.blur();
   }
 });
-// 全局「/」聚焦搜索框（不在输入框里时才生效）
 document.addEventListener("keydown", e => {
   const ae = document.activeElement || {};
   const tag = (ae.tagName || "").toUpperCase();
@@ -651,7 +854,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && !$("#wl-modal").classList.contains("hidden")) closeEdit();
 });
 
-/* ---------- 插件区事件：搜索 / 返回 / hash 路由 ---------- */
+/* ---------- 插件区事件 ---------- */
 const pluginSearchEl = $("#plugin-search");
 let pluginIme = false;
 if (pluginSearchEl) {
@@ -689,20 +892,24 @@ if (pluginBackEl) {
 }
 window.addEventListener("hashchange", () => {
   const h = String(location.hash || "");
-  if (h.startsWith("#plugins")) {
-    applyPluginRoute();
-  } else if (state.pluginCat || state.pluginQ.trim()) {
-    // 浏览器后退到无 hash / 其他锚点时，回到分类总览，避免视图与地址不一致
+  if (h.startsWith("#plugins")) applyPluginRoute();
+  else if (state.pluginCat || state.pluginQ.trim()) {
     state.pluginCat = null;
     state.pluginQ = "";
     const input = $("#plugin-search");
     if (input) input.value = "";
     renderPluginHub();
     renderPluginSidebar();
-  } else {
-    syncNavActive();
-  }
+  } else syncNavActive();
 });
+
+/* ---------- 筛选与管理事件 ---------- */
+if ($("#btn-fav-filter")) $("#btn-fav-filter").onclick = () => { state.favOnly = !state.favOnly; render(); };
+if ($("#btn-clear-filters")) $("#btn-clear-filters").onclick = () => {
+  state.dirPath = ""; state.selectedTags = []; state.favOnly = false; state.cat = "全部"; state.q = "";
+  searchEl.value = ""; render();
+};
+if ($("#dir-reset")) $("#dir-reset").onclick = () => { state.dirPath = ""; render(); };
 
 $("#wl-modal-close").onclick = closeEdit;
 $("#wl-edit-save").onclick = saveEdit;

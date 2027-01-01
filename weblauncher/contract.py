@@ -84,13 +84,15 @@ class AppCreateBody(BaseModel):
     enabled: bool = True
     pinned: bool = False
     favorite: bool = False
+    tags: Optional[List[str]] = None
 
 
 class AppPatchBody(BaseModel):
-    """PATCH /api/apps/{id} —— 只允许改这几个字段。"""
+    """PATCH /api/apps/{id} —— 允许改的字段（tags 为只增扩展）。"""
     name: Optional[str] = None
     category: Optional[str] = None
     icon: Optional[str] = None
     enabled: Optional[bool] = None
     pinned: Optional[bool] = None
     favorite: Optional[bool] = None
+    tags: Optional[List[str]] = None

@@ -343,7 +343,7 @@ def scan_root(root: str, budget: dict | None = None, force: bool = False) -> lis
     return apps
 
 
-_USER_FIELDS = ("id", "name", "category", "icon", "enabled", "pinned", "favorite", "custom")
+_USER_FIELDS = ("id", "name", "category", "icon", "enabled", "pinned", "favorite", "custom", "tags")
 
 
 def _norm_key(path: str) -> str:

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>⚡ 文件名快速重绑</title>
+<style>
+  :root{--bg:#0a0913;--card:rgba(28,22,44,.72);--line:rgba(236,72,153,.18);--text:#f5ecf7;--muted:#a99ab8;--brand:#ec4899;--brand2:#a855f7;--cyan:#22d3ee;--ok:#34d399;--warn:#fbbf24;--err:#fb7185;--r:16px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--text);
+       background:radial-gradient(900px 500px at 85% -10%,rgba(236,72,153,.18),transparent 70%),
+                  radial-gradient(700px 460px at 5% 105%,rgba(168,85,247,.14),transparent 70%),var(--bg);
+       padding:24px 28px 48px}
+  header{margin-bottom:18px}h1{font-size:23px;margin:0;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:13px;margin-top:5px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(14px);box-shadow:0 18px 40px -26px rgba(0,0,0,.8)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{border:0;cursor:pointer;color:#fff;font-size:13px;font-weight:600;padding:9px 16px;border-radius:11px;
+       background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 8px 22px -8px rgba(236,72,153,.8);transition:.18s}
+  .btn:hover{filter:brightness(1.1)}.btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:rgba(255,255,255,.06);box-shadow:none;border:1px solid var(--line);color:var(--text)}
+  .btn.sm{padding:5px 10px;font-size:12px}
+  .kpis{display:flex;gap:22px;flex-wrap:wrap}
+  .kpis div{min-width:96px}.kpis b{display:block;font:700 23px/1.2 Consolas,monospace;color:#fff}
+  .kpis span{color:var(--muted);font-size:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  .muted{color:var(--muted);font-size:12px}.warn{color:var(--warn);font-size:12px;margin:8px 0}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin:1px 3px 1px 0}
+  .t-green{background:rgba(52,211,153,.14);color:#a7f3d0;border:1px solid rgba(52,211,153,.32)}
+  .t-amber{background:rgba(251,191,36,.14);color:#fde68a;border:1px solid rgba(251,191,36,.32)}
+  .t-red{background:rgba(251,113,133,.15);color:#fecdd3;border:1px solid rgba(251,113,133,.35)}
+  .t-cyan{background:rgba(34,211,238,.13);color:#a5f3fc;border:1px solid rgba(34,211,238,.3)}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;position:sticky;top:0;background:#1a142b}
+  .scroll{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:11px}
+  code{font-family:Consolas,monospace;font-size:11px;color:#a5f3fc;word-break:break-all}
+  input[type=text],input[type=number]{background:rgba(0,0,0,.3);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:7px 10px;font-size:12.5px;font-family:inherit}
+  input[type=text].root{width:min(520px,100%);font-family:Consolas,monospace}
+  input[type=number]{width:78px}
+  label{font-size:12.5px;color:var(--muted)}
+  .empty{color:var(--muted);padding:26px;text-align:center}
+  #toast{position:fixed;right:24px;bottom:24px;z-index:99;background:rgba(28,22,44,.97);border:1px solid var(--line);color:var(--text);padding:12px 16px;border-radius:var(--r);font-size:13px;max-width:460px;display:none;box-shadow:0 12px 34px rgba(0,0,0,.5)}
+  #toast.err{border-color:rgba(251,113,133,.6);color:#fecdd3}
+</style>
+</head>
+<body>
+<header><h1>⚡ 文件名快速重绑</h1>
+  <div class="sub">从 config.json 提取已绑定的 EXE / LNK / 目录名 → 只在你指定的一个目录里建索引 → 精确命中后一键重绑（走宿主 /api/relocate）</div>
+</header>
+
+<section class="card">
+  <div class="row">
+    <label for="root">索引目录</label>
+    <input id="root" class="root" type="text" placeholder="D:\exe\桌面宠物">
+    <label for="depth">深度</label><input id="depth" type="number" min="1" max="24" value="12">
+    <label for="seconds">秒上限</label><input id="seconds" type="number" min="1" max="120" value="20">
+    <label><input id="cache" type="checkbox"> 复用上次索引</label>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn" id="btn-plan">⚡ 新建索引并预览</button>
+    <button class="btn ghost" id="btn-high">勾选高置信</button>
+    <button class="btn ghost" id="btn-all">勾选全部命中</button>
+    <button class="btn ghost" id="btn-none">取消勾选</button>
+    <button class="btn" id="btn-apply" disabled>✅ 一键重绑所选</button>
+    <button class="btn ghost" id="btn-export">📤 导出待查清单</button>
+    <button class="btn ghost" id="btn-clear">🗑 清空缓存</button>
+  </div>
+  <div class="warn" id="warn"></div>
+  <div class="kpis" id="kpis" style="margin-top:12px"></div>
+</section>
+
+<section class="card">
+  <h2>精确文件名匹配结果（同名多候选可按锚点选择）</h2>
+  <div class="scroll" id="table-box"><div class="empty">填好目录后点「新建索引并预览」</div></div>
+</section>
+
+<div id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const API = location.pathname.replace(/\/$/, "") + "/api";
+let token = "", items = [];
+const chosen = new Map();
+
+function toast(msg, isErr) {
+  const t = $("#toast"); t.textContent = msg; t.className = isErr ? "err" : "";
+  t.style.display = "block"; clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.style.display = "none", 6000);
+}
+async function call(path, body) {
+  const r = await fetch(API + path, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body || {})});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+  return d;
+}
+function render() {
+  const s = window._stats || {};
+  $("#kpis").innerHTML = [
+    ["失效条目", s.dead], ["目标文件名", s.target_names],
+    ["精确命中", s.matched], ["高置信", s.high],
+    ["无候选", s.unmatched], ["索引耗时", (s.index_seconds ?? "-") + "s"]
+  ].map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  $("#warn").textContent = s.index_truncated ? "⚠️ 索引达到时间/目录预算已截断，可适当调大「秒上限」或缩小目录范围。" : "";
+  if (!items.length) { $("#table-box").innerHTML = '<div class="empty">没有可展示的失效条目</div>'; return; }
+  let html = '<table><thead><tr><th style="width:28px"></th><th>名称</th><th>查找文件名</th><th>候选路径（按锚点排序）</th><th>原路径</th></tr></thead><tbody>';
+  items.forEach((it, idx) => {
+    const cs = it.candidates || [];
+    const sel = cs.length
+      ? `<select class="sug" data-idx="${idx}">${cs.map((c, j) =>
+          `<option value="${j}" ${j === 0 ? "selected" : ""}>${esc(c.path)}</option>`).join("")}</select>
+         <div><span class="tag ${it.confidence === "high" ? "t-green" : "t-amber"}">${it.confidence === "high" ? "高置信同名" : "中置信(通用名/多候选)"}</span>
+         ${cs[0].allowed ? '<span class="tag t-cyan">允许绑定</span>' : '<span class="tag t-amber">非扫描根(自定义项可绑)</span>'}</div>`
+      : '<span class="tag t-red">无同名候选</span>';
+    const checked = chosen.has(it.id) ? "checked" : "";
+    html += `<tr><td><input type="checkbox" class="pick" data-id="${esc(it.id)}" ${cs.length ? checked : "disabled"}></td>
+      <td>${esc(it.name)}<div class="muted">${esc(it.category)}</div></td>
+      <td><code>${esc(it.target_name)}</code></td><td>${sel}</td>
+      <td><code>${esc(it.old_exe || it.old_dir)}</code></td></tr>`;
+  });
+  $("#table-box").innerHTML = html + "</tbody></table>";
+  $("#table-box").querySelectorAll(".pick").forEach(el => el.addEventListener("change", e => {
+    const id = e.target.dataset.id;
+    if (e.target.checked) chosen.set(id, selectedPath(id)); else chosen.delete(id);
+    $("#btn-apply").disabled = !chosen.size;
+  }));
+  $("#table-box").querySelectorAll("select.sug").forEach(el => el.addEventListener("change", e => {
+    const idx = Number(e.target.dataset.idx), id = items[idx].id;
+    if (chosen.has(id)) chosen.set(id, selectedPath(id));
+  }));
+}
+function selectedPath(id) {
+  const it = items.find(x => x.id === id);
+  if (!it || !it.candidates.length) return "";
+  const sel = $("#table-box").querySelector(`select[data-idx="${items.indexOf(it)}"]`);
+  return it.candidates[Number(sel ? sel.value : 0)].path;
+}
+function syncApply() { $("#btn-apply").disabled = !chosen.size; }
+
+(async function init() {
+  try {
+    const d = await (await fetch(API + "/defaults")).json();
+    if (!$("#root").value && d.suggest_root) $("#root").value = d.suggest_root;
+    $("#kpis").innerHTML = `<div><b>${esc(d.dead)}</b><span>当前失效条目</span></div>
+      <div><b>${esc(d.target_names)}</b><span>待查文件名</span></div>
+      <div><b>${esc(d.scan_roots.length)}</b><span>扫描根</span></div>`;
+    $("#warn").textContent = "提示：目录填写单个文件夹即可，例如 D:\\exe\\桌面宠物；无需全盘扫描。";
+  } catch (e) { toast("初始化失败：" + e.message, true); }
+})();
+
+$("#btn-plan").onclick = async () => {
+  const root = $("#root").value.trim();
+  if (!root) return toast("请先填写索引目录", true);
+  const btn = $("#btn-plan"); btn.disabled = true;
+  try {
+    const d = await call("/plan", {root, max_depth: Number($("#depth").value) || 12,
+      seconds: Number($("#seconds").value) || 20, use_cache: $("#cache").checked});
+    token = d.token; items = d.items || []; chosen.clear();
+    window._stats = d.stats; render();
+    selectHigh();
+    toast(`索引完成：${d.stats.matched} / ${d.stats.dead} 精确命中（高置信 ${d.stats.high}），耗时 ${d.stats.total_seconds}s`);
+  } catch (e) { toast("建索引失败：" + e.message, true); }
+  finally { btn.disabled = false; }
+};
+function selectHigh() {
+  chosen.clear();
+  items.forEach(it => {
+    if (it.confidence === "high" && it.candidates.length && it.candidates[0].allowed)
+      chosen.set(it.id, it.candidates[0].path);
+  });
+  render(); syncApply();
+}
+$("#btn-high").onclick = selectHigh;
+$("#btn-all").onclick = () => {
+  chosen.clear(); items.forEach(it => { if (it.candidates.length) chosen.set(it.id, it.candidates[0].path); });
+  render(); syncApply();
+};
+$("#btn-none").onclick = () => { chosen.clear(); render(); syncApply(); };
+$("#btn-apply").onclick = async () => {
+  if (!token || !chosen.size) return;
+  const choices = {}; chosen.forEach((p, id) => choices[id] = p);
+  const btn = $("#btn-apply"); btn.disabled = true;
+  try {
+    const d = await call("/apply", {token, choices});
+    toast(`重绑完成：成功 ${d.ok_count}，失败 ${d.fail_count}` +
+      (d.fail_items.length ? "\n" + d.fail_items.slice(0, 5).map(x => x.id + ": " + x.detail).join("\n") : ""),
+      d.fail_count > 0);
+    chosen.clear();
+    $("#btn-plan").click();
+  } catch (e) { toast("重绑失败：" + e.message, true); }
+  finally { syncApply(); }
+};
+$("#btn-export").onclick = async () => {
+  try {
+    const d = await (await fetch(API + "/export")).json();
+    const blob = new Blob(["\ufeff" + d.csv], {type: "text/csv;charset=utf-8"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = "失效条目待查文件名.csv"; a.click(); URL.revokeObjectURL(a.href);
+    toast("已导出 " + d.count + " 条待查清单");
+  } catch (e) { toast("导出失败：" + e.message, true); }
+};
+$("#btn-clear").onclick = async () => {
+  try { await call("/clear-cache"); toast("索引缓存已清空"); }
+  catch (e) { toast("清空失败：" + e.message, true); }
+};
+</script>
+</body>
+</html>

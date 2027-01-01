@@ -64,7 +64,7 @@ window.WL_PLUGIN_CATS = {
     }
   },
 
-  /* 当前 39 个插件的显式归属 */
+  /* 当前 40 个插件的显式归属 */
   map: {
     "toolbox-sizes": "files",
     "toolbox-dupes": "files",
@@ -101,6 +101,7 @@ window.WL_PLUGIN_CATS = {
 
     "app-manager": "apps",
     "toolbox-relink": "apps",
+    "toolbox-nameindex": "apps",
     "toolbox-importer": "apps",
     "toolbox-shortcuts": "apps",
     "toolbox-favorites": "apps",

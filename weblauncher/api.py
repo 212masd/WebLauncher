@@ -14,7 +14,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import auth, scanner
+from . import auth, scanner, taxonomy
 from . import anchor as _anchor
 from .config import (CONFIG_PATH, load_config, save_config,
                      get_scan_roots, normalize_roots, DEFAULT_PORT)
@@ -189,7 +189,7 @@ def api_apps(request: Request, q: Optional[str] = Query(None, description="按�
     if normalize_query(q):
         matched = [a for a in apps if match_app_name(a, q)]
     return {
-        "apps": matched,
+        "apps": taxonomy.enrich_apps(matched),
         "total": total,
         "count": len(matched),
         "q": normalize_query(q),
@@ -201,6 +201,14 @@ def api_apps(request: Request, q: Optional[str] = Query(None, description="按�
         "category_emoji": scanner.CATEGORY_EMOJI,
         "category_gradient": scanner.CATEGORY_GRADIENT,
     }
+
+
+@router.get("/api/taxonomy")
+def api_taxonomy(request: Request):
+    """双维度分类索引：按目录（扫描根 → 分组 → 实际目录）× 按功能标签。只读。"""
+    lan_guard(request)
+    cfg = _get_cfg()
+    return taxonomy.build_taxonomy(cfg.get("apps", []))
 
 
 def _find_app(cfg: dict, app_id: str) -> Optional[dict]:
@@ -216,7 +224,7 @@ def api_app_get(app_id: str, request: Request):
     app = _find_app(cfg, app_id)
     if not app:
         raise HTTPException(404, "未找到该应用")
-    return app
+    return taxonomy.enrich_apps([app])[0]
 
 
 @router.post("/api/apps", status_code=201)
@@ -244,6 +252,10 @@ def api_app_create(body: AppCreateBody, request: Request):
     entry["enabled"] = bool(body.enabled)
     entry["pinned"] = bool(body.pinned)
     entry["favorite"] = bool(body.favorite)
+    if body.tags is not None:
+        tags = taxonomy.sanitize_tags(body.tags)
+        if tags:
+            entry["tags"] = tags
     res = _apply_import([entry], request)
     if res["added_count"] == 0:
         raise HTTPException(409, "该 EXE 已在列表中（可用 PATCH 修改对应条目）")
@@ -267,15 +279,21 @@ def api_app_patch(app_id: str, body: AppPatchBody, request: Request):
         patch["name"] = str(patch["name"]).strip()
         if not patch["name"]:
             raise HTTPException(400, "名称不能为空")
+    if "tags" in patch:
+        tags = taxonomy.sanitize_tags(patch.pop("tags"))
+        patch["tags"] = tags
     with cfg_lock:
         cfg = _get_cfg()
         app = _find_app(cfg, app_id)
         if not app:
             raise HTTPException(404, "未找到该应用")
         app.update(patch)
+        if "tags" in patch and not patch["tags"]:
+            app.pop("tags", None)  # 清空显式标签 = 回到自动推断
         save_config(cfg)
+    result = taxonomy.enrich_apps([app])[0]
     logger.info("修改应用 %s -> %s（来自 %s）", app_id, list(patch.keys()), client_ip(request))
-    return {"ok": True, "app": app}
+    return {"ok": True, "app": result}
 
 
 @router.delete("/api/apps/{app_id}")
